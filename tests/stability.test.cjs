@@ -500,3 +500,47 @@ test('plasma é opcional, decorativo e a preferência é armazenada apenas neste
  assert.match(html,/class="life-plasma" aria-hidden="true"/);assert.match(html,/\.life-plasma \{[^}]*pointer-events:none/);
  assert.match(html,/@media\(prefers-reduced-motion:reduce\)\s*\{\s*\.life-plasma i\{animation:none!important/);
 });
+
+test('conta autônoma sem dados remotos inicia vazia e não importa cache legado',async()=>{
+ const h=harness({initial:{'life-v1':JSON.stringify(state('local sem proprietário'))}});
+ await h.run("startCloud({id:'test-user',user_metadata:{life_start_empty:true}})");
+ assert.equal(h.local().tasks.length,0);
+ assert.equal(h.remote().data.state.tasks.length,0);
+ assert.ok([...h.map.keys()].some(k=>k.startsWith('life-cloud-unowned-recovery-')));
+ assert.equal(h.map.get('life-owner'),'test-user');
+});
+test('conta autônoma com linha remota vazia preserva cópia legada sem transferir dados',async()=>{
+ const h=harness({remote:entry(''),initial:{'life-v1':JSON.stringify(state('privado'))},confirmation:false});
+ await h.run("startCloud({id:'test-user',user_metadata:{life_start_empty:true}})");
+ assert.equal(h.local().tasks.length,0);assert.equal(h.writes(),0);
+ assert.ok([...h.map.keys()].some(k=>k.startsWith('life-cloud-unowned-recovery-')));
+});
+test('disponibilidade de cadastro falha fechada e não aceita respostas fora do limite',()=>{
+ const h=harness();
+ assert.equal(h.run('lifeSignupSlots(8)'),8);
+ assert.equal(h.run('lifeSignupSlots(0)'),0);
+ for(const v of ['null','-1','11','"8"','undefined','NaN','8.5','{}'])assert.equal(h.run('lifeSignupSlots('+v+')'),null);
+ assert.match(cloud,/client\.rpc\('life_signup_capacity'\)/);
+ assert.match(cloud,/slots===null\|\|slots===0/);
+});
+test('cadastro utiliza autenticação Supabase, confirmação e redirecionamento oficial',()=>{
+ assert.match(cloud,/client\.auth\.signUp\(/);
+ assert.match(cloud,/life_start_empty:true/);
+ assert.match(cloud,/emailRedirectTo:'https:\/\/oleviaguiar\.github\.io\/life\/'/);
+ assert.match(cloud,/password\.length<8\|\|password!==f\.get\('confirmation'\)/);
+ assert.match(cloud,/data\?\.session&&data\?\.user/);
+ assert.match(cloud,/document\.documentElement\.dataset\.lifeAuth='locked'/);
+ assert.match(cloud,/document\.documentElement\.dataset\.lifeAuth='ready'/);
+});
+test('migração tem limite atômico, fechamento por padrão, registro vazio e isolamento no banco',()=>{
+ const sql=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261218_life_account_limit.sql'),'utf8');
+ assert.match(sql,/lock table auth\.users in share row exclusive mode/i);
+ assert.match(sql,/occupied between 0 and 10/i);
+ assert.match(sql,/signup_enabled boolean not null default false/i);
+ assert.match(sql,/update life_internal\.account_quota\s+set occupied = occupied \+ 1\s+where singleton and signup_enabled and occupied < 10/i);
+ assert.match(sql,/after insert or delete on auth\.users/i);
+ assert.match(sql,/insert into public\.life_data\(user_id, data, updated_at\)/i);
+ assert.match(sql,/as restrictive for all to authenticated/i);
+ assert.match(sql,/with check \(\(select auth\.uid\(\)\)=user_id\)/i);
+ assert.match(sql,/revoke all on table public\.life_data from public, anon/i);
+});
