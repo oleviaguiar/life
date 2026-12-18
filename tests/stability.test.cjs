@@ -308,3 +308,73 @@ test('legenda financeira mantém barra colorida e remove o ponto redundante',()=
  assert.doesNotMatch(part,/border-radius:50%/);
  assert.match(part,/conic-gradient/);
 });
+
+function listsHarness(){
+ const start=script.indexOf('function listColumns('),end=script.indexOf('function financeComparison(',start);
+ const c=vm.createContext({document:{querySelector:()=>null,querySelectorAll:()=>[]},confirm:()=>true,console});
+ vm.runInContext(`let activeList='l',s={lists:[{id:'l',name:'Biblioteca',columns:[
+ {id:'author',name:'Autor',type:'texto'},{id:'status',name:'Status',type:'status',options:'Quero ler,Lendo,Lido'},{id:'rating',name:'Nota',type:'nota'},{id:'check',name:'Favorito',type:'checkbox'}],
+ items:[{id:'a',name:'Meditações',done:false,cells:{author:'Marco Aurélio',status:'Lendo',rating:2.5,check:true}},{id:'b',name:'Peregrino',done:true,cells:{author:'Bunyan',status:'Lido',rating:'10'}},{id:'c',name:'Presença',done:false,cells:{author:'Lourenço',status:'Outro',rating:'2.25'}},{id:'d',name:'Sem nota',done:false,cells:{status:'',rating:''}}],metrics:[]}]};
+ function allLists(){return s.lists} let saves=[];function save(x=true){saves.push(x)}function uid(){return 'new'}function esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+ `+script.slice(start,end),c);
+ return expr=>JSON.parse(JSON.stringify(vm.runInContext(expr,c)));
+}
+test('busca em listas ignora acentos e caixa em todas as colunas e preserva os registros',()=>{
+ const run=listsHarness();
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'  MEDITACOES ').map(r=>r.id)"),['a']);
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'aurelio').map(r=>r.id)"),['a']);
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'presenca').map(r=>r.id)"),['c']);
+ assert.equal(run("dbGet('l').items.length"),4);
+});
+test('filtros por status, checkbox, vazios e busca combinada funcionam',()=>{
+ const run=listsHarness();
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'',{col:'status',value:'Lido'}).map(r=>r.id)"),['b']);
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'marco',{col:'status',value:'Lido'}).map(r=>r.id)"),[]);
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'',{col:'check',value:false}).map(r=>r.id)"),['b','c','d']);
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'',{col:'status',value:''}).map(r=>r.id)"),['d']);
+ assert.ok(run("dbFilterChoices(dbGet('l')).find(g=>g.col==='status').options.some(o=>o.value==='Outro')"));
+});
+test('ordenação numérica usa valores reais e deixa células vazias por último nos dois sentidos',()=>{
+ const run=listsHarness();
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'',null,{col:'rating',dir:1}).map(r=>r.id)"),['c','a','b','d']);
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'',null,{col:'rating',dir:-1}).map(r=>r.id)"),['b','a','c','d']);
+ assert.deepEqual(run("dbGet('l').items.map(r=>r.id)"),['a','b','c','d']);
+});
+test('ordenação possui três estados e é separada por lista',()=>{
+ const run=listsHarness();
+ assert.deepEqual(run("dbSetSort('l','rating'); dbSort.l"),{col:'rating',dir:1});
+ assert.deepEqual(run("dbSetSort('l','rating'); dbSort.l"),{col:'rating',dir:-1});
+ assert.equal(run("dbSetSort('l','rating'); dbSort.l===undefined"),true);
+});
+test('resumo de status inclui contagens e controles de filtro',()=>{
+ const run=listsHarness();
+ const markup=run("dbStatusSummary(dbGet('l'))");
+ assert.match(markup,/Lendo<\/span><strong>1/);
+ assert.match(markup,/Lido<\/span><strong>1/);
+ assert.match(markup,/Outro<\/span><strong>1/);
+ assert.match(markup,/Sem valor<\/span><strong>1/);
+ assert.match(markup,/dbSetQuick/);
+});
+test('editar célula salva sem reconstruir a página e atualiza informação do registro',()=>{
+ const run=listsHarness();
+ assert.equal(run("cellEdit('l','a','status','Lido');dbGet('l').items[0].cells.status"),'Lido');
+ assert.equal(run("cellEdit('l','a','name','Novo nome');dbGet('l').items[0].name"),'Novo nome');
+ assert.deepEqual(run('saves'),[false,false]);
+ assert.equal(run("dbVisibleRows(dbGet('l'),'',{col:'status',value:'Lido'}).length"),2);
+ assert.match(script,/function save\(shouldRender=true\).*queueCloud\(\);if\(shouldRender\)render\(\)/);
+});
+test('nova linha sempre fica visível, mesmo após busca, filtro e ordenação',()=>{
+ const run=listsHarness();
+ assert.equal(run("dbFilter.l='xyz';dbQuick.l={col:'status',value:'Lido'};dbSort.l={col:'rating',dir:-1};dbAddRow('l');dbVisibleRows(dbGet('l')).at(-1).id"),'new');
+ assert.deepEqual(run('saves'),[true]);
+ assert.equal(run("dbGet('l').items.length"),5);
+});
+test('interface de listas mantém edição e exclusão de linhas e colunas, busca e cabeçalhos acessíveis',()=>{
+ const run=listsHarness(),markup=run("tableList(dbGet('l'))");
+ for(const label of ['Buscar na lista','Filtrar registros','Adicionar coluna','Excluir linha','Editar ou excluir coluna Autor','Nova linha','Contador'])assert.ok(markup.includes(label),label);
+ assert.match(markup,/aria-sort="none"/);
+ assert.match(markup,/oninput="dbSearch/);
+ assert.match(markup,/class="db-empty-row" hidden/);
+ assert.equal(run("dbAllColumns(dbGet('l'))[0].name"),'Nome');
+ assert.equal(run("dbGet('l').nameLabel='Livro';dbAllColumns(dbGet('l'))[0].name"),'Livro');
+});
