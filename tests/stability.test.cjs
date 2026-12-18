@@ -116,3 +116,26 @@ test('ícones conservam onclick, título acessível e conteúdo SVG',()=>{
  vm.runInContext(actions+';compactActions()',c);
  buttons.forEach((b,i)=>{assert.equal(b.attrs.onclick,original[i]);assert.ok(b.attrs['aria-label']);assert.match(b.innerHTML,/<svg/);});
 });
+
+test('texto dos botões tem contraste de pelo menos 4,5:1 para paletas e cores antigas',()=>{
+ const fn=script.slice(script.indexOf('function accentContrast('),script.indexOf('function applyAccent('));
+ const c=vm.createContext({});
+ vm.runInContext(fn,c);
+ const luminance=hex=>{
+  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+ };
+ const palettes=[...script.match(/const softColors=\[([^\]]+)\]/)[1].matchAll(/#[0-9a-f]{6}/gi),...script.match(/const colors=\[([^\]]+)\]/)[1].matchAll(/#[0-9a-f]{6}/gi)].map(m=>m[0]);
+ for(const color of [...palettes,'#007aff','#000000','#ffffff','#777777','#808080']){
+  const foreground=vm.runInContext('accentContrast('+JSON.stringify(color)+')',c);
+  const a=luminance(color),b=luminance(foreground);
+  assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,color+' '+foreground);
+ }
+});
+
+test('visual mantém menu acessível e ícones de ação com dimensões no toque',()=>{
+ assert.match(html,/<nav id="nav" aria-label="Menu principal">/);
+ assert.match(script,/aria-current="\$\{i===page\?'page':'false'\}"/);
+ assert.match(html,/@media \(pointer: coarse\) \{\s*button\.life-icon \{ width: 36px !important/);
+ assert.match(html,/@media \(max-width: 900px\) \{[\s\S]*?nav \{[\s\S]*?overflow-x: auto/);
+});
