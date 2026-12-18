@@ -310,7 +310,7 @@ test('legenda financeira mantém barra colorida e remove o ponto redundante',()=
 });
 
 function listsHarness(){
- const start=script.indexOf('function listColumns('),end=script.indexOf('function financeComparison(',start);
+ const start=script.indexOf('function listColumns('),end=script.indexOf('/* LIFE 2.0 — motion',start);
  const c=vm.createContext({document:{querySelector:()=>null,querySelectorAll:()=>[]},confirm:()=>true,console});
  vm.runInContext(`let activeList='l',s={lists:[{id:'l',name:'Biblioteca',columns:[
  {id:'author',name:'Autor',type:'texto'},{id:'status',name:'Status',type:'status',options:'Quero ler,Lendo,Lido'},{id:'rating',name:'Nota',type:'nota'},{id:'check',name:'Favorito',type:'checkbox'}],
@@ -377,4 +377,100 @@ test('interface de listas mantém edição e exclusão de linhas e colunas, busc
  assert.match(markup,/class="db-empty-row" hidden/);
  assert.equal(run("dbAllColumns(dbGet('l'))[0].name"),'Nome');
  assert.equal(run("dbGet('l').nameLabel='Livro';dbAllColumns(dbGet('l'))[0].name"),'Livro');
+});
+
+function life20Harness(){
+ const a=script.indexOf('/* LIFE 2.0 — motion'),b=script.indexOf('\nrender();',a);
+ const c=vm.createContext({document:{addEventListener(){},querySelector(){return null},querySelectorAll(){return []},getElementById(){return null}},console});
+ vm.runInContext(`let next=0;
+ function uid(){return 'new-'+(++next)}
+ function date(d){return [String(d.getFullYear()).padStart(4,'0'),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+ function timeString(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+ function moneyCategoryKey(v){return String(v??'').trim().toLocaleLowerCase('pt-BR')}
+ let s={tasks:[{id:'t',name:'Preparar repertório',date:'2026-12-18',time:'09:15',done:true,project:'p',color:'#123456'}],projects:[{id:'p',name:'Música',description:'Revisar arranjos'}],lists:[{id:'l',name:'Biblioteca',items:[{id:'r',name:'Meditações',cells:{author:'Marco Aurélio'}}]}],money:[{id:'a',name:'Almoço',category:'Alimentação',type:'Despesa',value:50,date:'2026-12-18'},{id:'b',name:'Salário',category:'Trabalho',type:'Receita',value:1000,date:'2027-01-01'},{id:'c',name:'Mercado',category:'Alimentação',type:'Despesa',value:150,date:'2027-01-15'}],moneyRules:[{id:'rr',name:'Internet',category:'Casa',value:99.9,type:'Despesa',frequency:'monthly',startDate:'2026-12-31'}]};
+ `+script.slice(a,b),c);
+ return expr=>JSON.parse(JSON.stringify(vm.runInContext(expr,c)));
+}
+test('busca global encontra tarefas, projetos e registros por palavras e campos, ignorando acentos',()=>{
+ const run=life20Harness();
+ assert.deepEqual(run("lifeSearchItems(s,'preparar musica').map(x=>x.id)"),['t']);
+ assert.deepEqual(run("lifeSearchItems(s,'arranjos').map(x=>x.kind)"),['project']);
+ assert.deepEqual(run("lifeSearchItems(s,'aurelio').map(x=>[x.kind,x.listId,x.id])"),[['entry','l','r']]);
+ assert.deepEqual(run("lifeSearchItems(s,'   ')"),[]);
+});
+test('repetições mensais acomodam fevereiro e retornam ao dia original, inclusive em ano bissexto',()=>{
+ const run=life20Harness();
+ assert.deepEqual(run("lifeRepeatDates('2027-01-31','monthly',3)"),['2027-01-31','2027-02-28','2027-03-31']);
+ assert.deepEqual(run("lifeRepeatDates('2028-01-31','monthly',3)"),['2028-01-31','2028-02-29','2028-03-31']);
+ assert.deepEqual(run("lifeRepeatDates('2026-12-31','daily',3)"),['2026-12-31','2027-01-01','2027-01-02']);
+ assert.deepEqual(run("lifeRepeatDates('2026-12-31','weekly',2)"),['2026-12-31','2027-01-07']);
+ assert.deepEqual(run("lifeRepeatDates('2027-02-30','monthly',3)"),[]);
+ assert.deepEqual(run("lifeRepeatDates('2027-01-31','monthly',53)"),[]);
+});
+test('duplicar mantém projeto, horário e cor; novos IDs e conclusão inicial false',()=>{
+ const run=life20Harness(),original=run('s.tasks[0]'),copies=run("lifeDuplicateTasks(s,'t','2026-12-19','weekly',2)");
+ assert.equal(copies.length,2);assert.equal(new Set(copies.map(x=>x.id)).size,2);
+ assert.ok(copies.every(x=>x.id!==original.id&&!x.done&&x.time===original.time&&x.project===original.project&&x.color===original.color));
+ assert.deepEqual(run('s.tasks[0]'),original);
+ assert.equal(run('s.tasks.length'),3);
+ assert.deepEqual(run("lifeDuplicateTasks(s,'t','not-a-date','weekly',2)"),[]);
+ assert.equal(run('s.tasks.length'),3);
+});
+test('reagendamento usa passos de 15 min, preserva horário no mês e permite sem horário',()=>{
+ const run=life20Harness();
+ assert.equal(run('lifeSnapMinutes(1)'),1425);
+ assert.equal(run('lifeSnapMinutes(-1)'),0);
+ assert.equal(run('lifeSnapMinutes(735/1440)'),735);
+ assert.deepEqual(run("lifeScheduleMove(s.tasks[0],'2026-12-19','time',735/1440)"),{date:'2026-12-19',time:'12:15'});
+ assert.deepEqual(run("lifeScheduleMove(s.tasks[0],'2026-12-19','date',0)"),{date:'2026-12-19',time:'09:15'});
+ assert.deepEqual(run("lifeScheduleMove(s.tasks[0],'2026-12-19','untimed',0)"),{date:'2026-12-19',time:''});
+ assert.equal(run("lifeScheduleMove(s.tasks[0],'2026-02-30','time',0)"),null);
+ assert.equal(run('s.tasks[0].date'),'2026-12-18');
+});
+test('histórico mensal atravessa ano, respeita categorias e não inclui previsões financeiras',()=>{
+ const run=life20Harness();
+ assert.deepEqual(run("lifeMonthSeries(s,'2027-01',3)"),[{month:'2026-11',inc:0,out:0},{month:'2026-12',inc:0,out:50},{month:'2027-01',inc:1000,out:150}]);
+ assert.deepEqual(run("lifeMonthSeries(s,'2027-01',2,'alimentação')"),[{month:'2026-12',inc:0,out:50},{month:'2027-01',inc:0,out:150}]);
+ assert.deepEqual(run("lifeMonthSeries(s,'2027-01',2,'casa')"),[{month:'2026-12',inc:0,out:0},{month:'2027-01',inc:0,out:0}]);
+});
+test('filtros financeiros podem combinar texto, tipo e categoria sem modificar a lista original',()=>{
+ const run=life20Harness(),before=run('s.money');
+ assert.deepEqual(run("lifeFilterMoney(s.money,{query:'almoco',type:'Despesa',category:'alimentação',order:'largest'}).map(x=>x.id)"),['a']);
+ assert.deepEqual(run("lifeFilterMoney(s.money,{type:'Despesa',order:'largest'}).map(x=>x.id)"),['c','a']);
+ assert.deepEqual(run("lifeFilterMoney(s.money,{order:'oldest'}).map(x=>x.id)"),['a','b','c']);
+ assert.deepEqual(run('s.money'),before);
+});
+test('recorrência mensal, semanal, anual, pausa e data final possuem datas corretas',()=>{
+ const run=life20Harness();
+ assert.deepEqual(run("lifeRuleOccurrences(s.moneyRules[0],'2027-02')"),['2027-02-28']);
+ assert.deepEqual(run("lifeRuleOccurrences({...s.moneyRules[0],frequency:'weekly',endDate:'2027-01-21'},'2027-01')"),['2027-01-07','2027-01-14','2027-01-21']);
+ assert.deepEqual(run("lifeRuleOccurrences({startDate:'2028-02-29',frequency:'yearly'},'2029-02')"),['2029-02-28']);
+ assert.deepEqual(run("lifeRuleOccurrences({...s.moneyRules[0],paused:true},'2027-01')"),[]);
+});
+test('registro explícito de recorrência aumenta saldo de despesas somente uma vez',()=>{
+ const run=life20Harness();
+ assert.equal(run("lifePendingRules(s,'2027-01').length"),1);
+ const item=run("lifeRegisterRule(s,'rr','2027-01-31')");
+ assert.equal(item.value,99.9);assert.equal(item.recurrenceId,'rr');assert.equal(item.occurrenceDate,'2027-01-31');
+ assert.equal(run("lifeRegisterRule(s,'rr','2027-01-31')"),null);
+ assert.equal(run("lifeRegisterRule(s,'rr','2027-01-30')"),null);
+ assert.equal(run("lifeRegisterRule(s,'rr',null)"),null);
+ assert.equal(run("lifePendingRules(s,'2027-01').length"),0);
+ assert.equal(run('s.money.length'),4);
+ assert.equal(run("Math.round(lifeMonthSeries(s,'2027-01',1)[0].out*100)"),24990);
+});
+test('mesclar categorias também migra recorrências sem alterar seus valores ou frequência',()=>{
+ const run=categoryHarness();
+ run("s.moneyRules=[{id:'rule',category:'Restaurante',value:80,frequency:'monthly'},{id:'r2',category:'Vazia',value:100}]");
+ assert.ok(run("deleteEmptyMoneyCategory(s,'vazia')").error);
+ assert.equal(run("transferMoneyCategory(s,'restaurante','Alimentação','#111111','merge').error || false"),false);
+ assert.deepEqual(run('s.moneyRules'),[{id:'rule',category:'Alimentação',value:80,frequency:'monthly'},{id:'r2',category:'Vazia',value:100}]);
+});
+test('movimento reduzido e controles de arraste por toque e teclado permanecem no código',()=>{
+ assert.match(html,/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+ assert.match(html,/life-ring-progress/);
+ assert.match(html,/--motion-from/);
+ assert.match(html,/lifeTouchStart/);
+ assert.match(html,/pointercancel/);
+ assert.match(html,/e\.altKey.*?==='n'/);
 });
