@@ -174,3 +174,61 @@ test('atividades próximas no mesmo dia ficam em colunas diferentes e sem horár
  assert.equal(g[0].lanes,2);assert.equal(g[0].entries[0].lane,0);assert.equal(g[0].entries[1].lane,1);assert.equal(g[0].entries[2].lane,0);
  assert.equal(g[0].entries.length,3);
 });
+
+function categoryHarness(){
+ const a=script.indexOf('function moneyCategoryKey('),b=script.indexOf('function categoryAction(',a);
+ const c=vm.createContext({});
+ vm.runInContext("const colors=['#538af0','#50b991','#aa84db','#e5a255'];function validColor(c,f='#007aff'){return /^#[0-9a-f]{6}$/i.test(c||'')?c:f};let s={money:[{id:'1',name:'Mercado',category:'Alimentação',type:'Despesa',date:'2026-11-01',value:350},{id:'2',name:'Almoço',category:' alimentação ',type:'Despesa',date:'2026-12-18',value:150},{id:'3',name:'Jantar',category:'Restaurante',type:'Despesa',date:'2026-12-18',value:80},{id:'4',name:'Reembolso',category:'Restaurante',type:'Receita',date:'2026-10-12',value:25}],categoryNames:{alimentação:'Alimentação',restaurante:'Restaurante',vazia:'Vazia'},categoryColors:{alimentação:'#83b6a4',restaurante:'#d2b08c',vazia:'#b0a0d5'}};"+script.slice(a,b),c);
+ return expr=>JSON.parse(JSON.stringify(vm.runInContext(expr,c)));
+}
+test('mesclar categorias preserva tipos, valores, IDs e datas de todos os meses',()=>{
+ const run=categoryHarness(),before=run('s.money');
+ assert.equal(run("transferMoneyCategory(s,'restaurante','Alimentação','#111111','merge')").count,2);
+ const after=run('s.money');
+ assert.deepEqual(after.map(({category,...x})=>x),before.map(({category,...x})=>x));
+ assert.ok(after.slice(-2).every(x=>x.category==='Alimentação'));
+ assert.equal(run("moneyCategories().find(c=>c.key==='alimentação').count"),4);
+ assert.equal(run("moneyCategories().some(c=>c.key==='restaurante')"),false);
+ assert.equal(run("Object.hasOwn(s.categoryColors,'restaurante')"),false);
+ assert.equal(run("s.categoryColors['alimentação']"),'#83b6a4');
+});
+test('mesclar para categoria nova usa nome e cor escolhidos, preservando as demais',()=>{
+ const run=categoryHarness();
+ assert.equal(run("transferMoneyCategory(s,'alimentação','  Refeições  ','#d39b9b','merge')").count,2);
+ assert.equal(run("s.categoryColors['refeições']"),'#d39b9b');
+ assert.equal(run("s.categoryNames['refeições']"),'Refeições');
+ assert.deepEqual(run('s.money.map(x=>x.category)'),['Refeições','Refeições','Restaurante','Restaurante']);
+ assert.equal(run("moneyCategories().some(c=>c.key==='alimentação')"),false);
+});
+test('editar nome e cor atualiza variações antigas e mantém contagem',()=>{
+ const run=categoryHarness();
+ assert.equal(run("transferMoneyCategory(s,'alimentação','Alimentação da casa','#aa84db','rename')").count,2);
+ assert.equal(run("s.categoryColors['alimentação da casa']"),'#aa84db');
+ assert.deepEqual(run("s.money.slice(0,2).map(x=>x.category)"),['Alimentação da casa','Alimentação da casa']);
+});
+test('renomear para categoria existente não mescla sem ação explícita',()=>{
+ const run=categoryHarness(),before=run('s');
+ assert.ok(run("transferMoneyCategory(s,'alimentação',' RESTAURANTE ','#aa84db','rename')").error);
+ assert.deepEqual(run('s'),before);
+ assert.ok(run("transferMoneyCategory(s,'alimentação',' ALIMENTAÇÃO ','#aa84db','merge')").error);
+ assert.deepEqual(run('s'),before);
+});
+test('excluir categoria vazia remove o cadastro e impede exclusão com lançamentos',()=>{
+ const run=categoryHarness(),before=run('s.money');
+ assert.ok(run("deleteEmptyMoneyCategory(s,'restaurante')").error);
+ assert.equal(run("deleteEmptyMoneyCategory(s,'vazia')").count,0);
+ assert.equal(run("moneyCategories().some(c=>c.key==='vazia')"),false);
+ assert.deepEqual(run('s.money'),before);
+});
+test('categorias com cor automática mantêm a cor após outra ser mesclada',()=>{
+ const run=categoryHarness();
+ run("s.categoryColors={}; moneyCategories()");
+ const original=run("categoryColorFor(s,'restaurante')");
+ run("transferMoneyCategory(s,'alimentação','Refeições','#aa84db','merge')");
+ assert.equal(run("categoryColorFor(s,'restaurante')"),original);
+});
+test('calendário oferece apenas Mês, Semana e Dia, sem Agenda',()=>{
+ const tabs=script.slice(script.indexOf('function calendarTabs('),script.indexOf('function openCalendarTask('));
+ assert.match(tabs,/\['month','Mês'\]/);assert.match(tabs,/\['week','Semana'\]/);assert.match(tabs,/\['day','Dia'\]/);
+ assert.doesNotMatch(tabs,/Agenda/);assert.doesNotMatch(script,/function calendarAgenda\(/);
+});
