@@ -139,3 +139,38 @@ test('visual mantém menu acessível e ícones de ação com dimensões no toque
  assert.match(html,/@media \(pointer: coarse\) \{\s*button\.life-icon \{ width: 36px !important/);
  assert.match(html,/@media \(max-width: 900px\) \{[\s\S]*?nav \{[\s\S]*?overflow-x: auto/);
 });
+
+function calendarHarness(){
+ const start=script.indexOf('const weekDayNames='),end=script.indexOf('function calendarTabs(',start);
+ const time=script.slice(script.indexOf('function timeMinute('),script.indexOf('function timelineClick('));
+ const layout=script.slice(script.indexOf('function timelineLayout('),script.indexOf('function timelineEvents('));
+ const c=vm.createContext({render(){},today:()=> '2026-12-18',Date});
+ vm.runInContext("const date=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');let calendarFocus='2026-12-18',calendarMode='week';"+script.slice(start,end)+time+layout,c);
+ return expr=>JSON.parse(JSON.stringify(vm.runInContext(expr,c)));
+}
+test('semana começa na segunda e atravessa mês e ano corretamente',()=>{
+ const run=calendarHarness();
+ assert.deepEqual(run("calendarDays('week','2027-01-01')"),['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03']);
+});
+test('grade mensal inclui semanas completas e fevereiro bissexto',()=>{
+ const run=calendarHarness(),days=run("calendarMonthDays('2028-02-29')");
+ assert.equal(days.length%7,0);assert.ok(days.includes('2028-02-29'));assert.equal(days[0],'2028-01-31');
+});
+test('navegação mensal não pula fevereiro ao sair de dia 31',()=>{
+ const run=calendarHarness();
+ assert.equal(run("calendarMode='month';calendarFocus='2027-01-31';moveCalendar(1);calendarFocus"),'2027-02-28');
+ assert.equal(run("moveCalendar(1);calendarFocus"),'2027-03-28');
+});
+test('horários em quartos de hora são posicionados em minutos e validados',()=>{
+ const run=calendarHarness();
+ assert.equal(run("timeMinute('13:15')"),795);
+ assert.equal(run("timeString(795)"),'13:15');
+ assert.equal(run("timeMinute('24:00')"),null);
+ assert.equal(run("timeMinute('')"),null);
+});
+test('atividades próximas no mesmo dia ficam em colunas diferentes e sem horário fica fora da grade',()=>{
+ const run=calendarHarness();
+ const g=run("timelineLayout([{id:'a',time:'10:00'},{id:'b',time:'10:15'},{id:'c',time:'11:00'},{id:'all',time:''}])");
+ assert.equal(g[0].lanes,2);assert.equal(g[0].entries[0].lane,0);assert.equal(g[0].entries[1].lane,1);assert.equal(g[0].entries[2].lane,0);
+ assert.equal(g[0].entries.length,3);
+});
