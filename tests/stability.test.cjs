@@ -264,3 +264,47 @@ test('projetos preservam progresso calculado com todas as etapas e ações essen
  const detail=script.slice(script.indexOf('function projectDetails('),script.indexOf('function addProjectStep('));
  assert.match(detail,/tasks\(steps,/);assert.match(detail,/saveProjectNote/);
 });
+
+function projectIconHarness(){
+ const a=script.indexOf('const projectGlyphs='),b=script.indexOf('function projectIconButton(',a);
+ const c=vm.createContext({});
+ vm.runInContext("let projectFocus='',renders=0;function render(){renders++}function projectColor(p){return '#538af0'}function esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;')}"+script.slice(a,b),c);
+ return expr=>JSON.parse(JSON.stringify(vm.runInContext(expr,c)));
+}
+test('ícones de projeto são opcionais, seguros e compatíveis com projetos antigos',()=>{
+ const run=projectIconHarness();
+ assert.equal(run("projectGlyphKey(undefined)"),'folder');
+ assert.equal(run("projectGlyphKey('music')"),'music');
+ assert.equal(run("projectGlyphKey('__proto__')"),'folder');
+ assert.equal(run("projectGlyphKey('<img src=x onerror=alert(1)>')"),'folder');
+ assert.equal(run("projectBadge({icon:'none'})"),'');
+ assert.match(run("projectBadge({icon:'music'})"),/project-cover-icon/);
+ assert.match(run("projectGlyph('music')"),/<ellipse/);
+ assert.match(run("projectIconPicker('music')"),/name="icon" value="music"[^>]*checked/);
+});
+test('clique em área livre abre projeto; botão, checkbox ou formulário não dispara navegação',()=>{
+ const run=projectIconHarness();
+ run("openProjectCard({target:{closest:()=>false}},'p'); renders");
+ assert.equal(run('projectFocus'),'p');
+ assert.equal(run('renders'),1);
+ run("openProjectCard({target:{closest:()=>true}},'outro'); renders");
+ assert.equal(run('projectFocus'),'p');
+ assert.equal(run('renders'),1);
+});
+test('capa de projeto aparece na galeria, visão geral e detalhes, e seletor em criação e edição',()=>{
+ for(const [name,end] of [['projects','finance'],['dashboardProjects','overviewView'],['projectDetails','addProjectStep']]){
+  const part=script.slice(script.indexOf('function '+name+'('),script.indexOf('function '+end+'(',script.indexOf('function '+name+'(')));
+  assert.match(part,/projectBadge\(p\)/);
+ }
+ const create=script.slice(script.indexOf('function openProjectCreator('),script.indexOf('function projects('));
+ assert.match(create,/projectIconPicker\(\)/);
+ const edit=script.slice(script.indexOf('function editItem('),script.indexOf('function ',script.indexOf('function editItem(')+10));
+ assert.match(edit,/projectIconPicker\(x.icon\)/);
+});
+test('legenda financeira mantém barra colorida e remove o ponto redundante',()=>{
+ const a=script.indexOf('function spending('),b=script.indexOf('function ',a+10);
+ const part=script.slice(a,b);
+ assert.match(part,/expense-track/);assert.match(part,/background:\$\{categoryColor\(k\)\}/);
+ assert.doesNotMatch(part,/border-radius:50%/);
+ assert.match(part,/conic-gradient/);
+});
