@@ -232,3 +232,35 @@ test('calendário oferece apenas Mês, Semana e Dia, sem Agenda',()=>{
  assert.match(tabs,/\['month','Mês'\]/);assert.match(tabs,/\['week','Semana'\]/);assert.match(tabs,/\['day','Dia'\]/);
  assert.doesNotMatch(tabs,/Agenda/);assert.doesNotMatch(script,/function calendarAgenda\(/);
 });
+
+function overviewHarness(){
+ const a=script.indexOf('function overviewWeekGroups('),b=script.indexOf('function dashboardDateLabel(',a);
+ const c=vm.createContext({});
+ vm.runInContext(script.slice(a,b),c);
+ return (items,days,current,selected='')=>JSON.parse(JSON.stringify(vm.runInContext('overviewWeekGroups('+JSON.stringify(items)+','+JSON.stringify(days)+','+JSON.stringify(current)+','+JSON.stringify(selected)+')',c)));
+}
+const testWeek=['2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19','2026-12-20'];
+test('visão geral limita próximas atividades à semana exibida, sem repetir hoje ou incluir etapas sem data',()=>{
+ const items=[{id:'today',date:'2026-12-18'},{id:'later',date:'2026-12-19',time:'16:00'},{id:'earlier',date:'2026-12-19',time:'09:15'},{id:'nextWeek',date:'2026-12-21'},{id:'past',date:'2026-12-17'},{id:'done',date:'2026-12-20',done:true},{id:'undated',date:''},{id:'sun',date:'2026-12-20'}];
+ const groups=overviewHarness()(items,testWeek,'2026-12-18');
+ assert.deepEqual(groups.map(g=>g.date),['2026-12-19','2026-12-20']);
+ assert.deepEqual(groups.flatMap(g=>g.items.map(t=>t.id)),['earlier','later','sun']);
+});
+test('clicar num dia mostra somente a data escolhida e suas atividades concluídas',()=>{
+ const items=[{id:'prev',date:'2026-12-17'},{id:'done',date:'2026-12-18',done:true,time:'08:00'},{id:'p',date:'2026-12-18',time:'12:00'},{id:'tomorrow',date:'2026-12-19'}];
+ const groups=overviewHarness()(items,testWeek,'2026-12-18','2026-12-18');
+ assert.deepEqual(groups.map(g=>g.date),['2026-12-18']);
+ assert.deepEqual(groups[0].items.map(x=>x.id),['done','p']);
+});
+test('projetos preservam progresso calculado com todas as etapas e ações essenciais',()=>{
+ const a=script.indexOf('function projectStats('),b=script.indexOf('let projectStatusFilter=',a);
+ const c=vm.createContext({});
+ vm.runInContext("let s={tasks:[{project:'p',done:true},{project:'p',done:false},{project:'p',done:true},{project:'q',done:true}]};function pct(a){return a.length?Math.round(a.filter(x=>x.done).length/a.length*100):0}"+script.slice(a,b),c);
+ assert.equal(vm.runInContext("projectStats('p').progress",c),67);
+ assert.equal(vm.runInContext("projectStats('p').steps.length",c),3);
+ assert.equal(vm.runInContext("projectStats('empty').progress",c),0);
+ const cards=script.slice(script.indexOf('function projects('),script.indexOf('function finance(',script.indexOf('function projects(')));
+ assert.match(cards,/Editar projeto/);assert.match(cards,/Excluir projeto/);assert.match(cards,/Abrir projeto/);
+ const detail=script.slice(script.indexOf('function projectDetails('),script.indexOf('function addProjectStep('));
+ assert.match(detail,/tasks\(steps,/);assert.match(detail,/saveProjectNote/);
+});
