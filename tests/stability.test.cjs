@@ -474,3 +474,29 @@ test('movimento reduzido e controles de arraste por toque e teclado permanecem n
  assert.match(html,/pointercancel/);
  assert.match(html,/e\.altKey.*?==='n'/);
 });
+
+test('cor de destaque é fixa e independente de preferências antigas, sem alterar cores dos registros',()=>{
+ const start=script.indexOf('function accentContrast('),end=script.indexOf('function palette(',start);
+ const style=new Map(),c=vm.createContext({document:{documentElement:{style:{setProperty(k,v){style.set(k,v)}}}},s:{accent:'#ff0000'}});
+ vm.runInContext(script.slice(start,end)+'applyAccent()',c);
+ assert.equal(style.get('--accent'),'#899dde');assert.equal(style.get('--accent-contrast'),'#111111');
+ assert.equal(c.s.accent,'#ff0000');
+ assert.doesNotMatch(script,/s\.accent|setAccent\(|data-accent=/);
+ assert.doesNotMatch(html,/id="accentPicker"|Cor da interface/);
+ assert.match(script,/ring\(pct\(a\),"#899dde"/);
+ assert.match(script,/function palette\(/);
+ assert.match(script,/taskColor\(t\)/);
+});
+test('plasma é opcional, decorativo e a preferência é armazenada apenas neste navegador',()=>{
+ const start=script.indexOf('function applyPlasma('),end=script.indexOf('const icons=',start);
+ const memory=new Map(),button={setAttribute(k,v){this[k]=v}},document={documentElement:{dataset:{}},getElementById(id){return id==='plasmaBtn'?button:null}};
+ const c=vm.createContext({document,localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}});
+ vm.runInContext(script.slice(start,end)+'applyPlasma()',c);
+ assert.equal(document.documentElement.dataset.plasma,'on');assert.equal(button['aria-pressed'],'true');
+ vm.runInContext('togglePlasma()',c);
+ assert.equal(document.documentElement.dataset.plasma,'off');assert.equal(button['aria-pressed'],'false');assert.equal(memory.get('life-plasma-enabled'),'off');
+ vm.runInContext('applyPlasma()',c);assert.equal(document.documentElement.dataset.plasma,'off');
+ vm.runInContext('togglePlasma()',c);assert.equal(document.documentElement.dataset.plasma,'on');
+ assert.match(html,/class="life-plasma" aria-hidden="true"/);assert.match(html,/\.life-plasma \{[^}]*pointer-events:none/);
+ assert.match(html,/@media\(prefers-reduced-motion:reduce\)\s*\{\s*\.life-plasma i\{animation:none!important/);
+});
