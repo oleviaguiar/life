@@ -1651,9 +1651,9 @@ const logout=document.createElement('button');logout.textContent='Sair da conta'
   try{const {error}=await client.auth.signOut();if(error)throw error;localStorage.removeItem(key);location.reload()}catch(e){msg('Não foi possível sair: '+e.message)}
 };
 document.documentElement.dataset.lifeAuth='locked';
-const gate=document.createElement('dialog');gate.className='life-auth-gate';gate.innerHTML=`<div class="life-auth-brand">life<span>.</span></div><h2 id="authTitle">Carregando…</h2><p id="authSubtitle" class="life-auth-subtitle">Conectando ao seu espaço.</p><form id="authForm" hidden><label>E-mail<input name="email" type="email" required autocomplete="username" placeholder="voce@exemplo.com"></label><label>Senha<input name="password" type="password" required autocomplete="current-password" placeholder="Sua senha"></label><label id="authConfirmLabel" hidden>Confirme a senha<input name="confirmation" type="password" autocomplete="new-password" placeholder="Repita sua senha" disabled></label><button id="authSubmit" class="primary" type="submit">Entrar</button></form><div id="authActions" class="life-auth-actions" hidden><button type="button" id="authSwitch" onclick="lifeToggleAuthMode()" hidden>Criar minha conta</button><p id="authAvailability" class="life-auth-availability" hidden></p></div><p id="loginMessage" role="status" aria-live="polite"></p>`;
+const gate=document.createElement('dialog');gate.className='life-auth-gate';gate.innerHTML=`<div class="life-auth-brand">life<span>.</span></div><h2 id="authTitle">Carregando…</h2><p id="authSubtitle" class="life-auth-subtitle">Conectando ao seu espaço.</p><form id="authForm" hidden><label>E-mail<input name="email" type="email" required autocomplete="username" placeholder="voce@exemplo.com"></label><label>Senha<input name="password" type="password" required autocomplete="current-password" placeholder="Sua senha"></label><label id="authConfirmLabel" hidden>Confirme a senha<input name="confirmation" type="password" autocomplete="new-password" placeholder="Repita sua senha" disabled></label><button id="authSubmit" class="primary" type="submit">Entrar</button></form><div id="authActions" class="life-auth-actions" hidden><button type="button" id="authSwitch" onclick="lifeToggleAuthMode()">Criar minha conta</button><p id="authAvailability" class="life-auth-availability" hidden></p></div><p id="loginMessage" role="status" aria-live="polite"></p>`;
 document.body.append(gate);gate.addEventListener('cancel',e=>e.preventDefault());gate.showModal();
-let lifeAuthMode='login',lifeAuthBusy=false,lifeCapacity=null;
+let lifeAuthMode='login',lifeAuthBusy=false,lifeCapacity=null,lifeCapacityLoading=false,lifeCapacitySeq=0;
 function lifeSignupSlots(value){return Number.isInteger(value)&&value>=0&&value<=10 ? value : null}
 async function lifeReadCapacity(){
  if(!client||typeof client.rpc!=='function')return null;
@@ -1661,17 +1661,20 @@ async function lifeReadCapacity(){
 }
 function lifeRenderSignupAvailability(){
  const button=gate.querySelector('#authSwitch'),note=gate.querySelector('#authAvailability');
- button.hidden=lifeAuthMode==='login'&&lifeCapacity===null;
+ button.hidden=false;
  button.disabled=lifeAuthBusy||lifeAuthMode==='login'&&lifeCapacity===0;
  button.textContent=lifeAuthMode==='signup'?'Já tenho conta':'Criar minha conta';
- note.hidden=lifeCapacity===null;
- note.textContent=lifeCapacity===0?'Limite de 10 contas atingido. Quem já tem conta pode entrar normalmente.':lifeCapacity===null?'':lifeCapacity===1?'1 vaga disponível de 10 contas':'Disponíveis '+lifeCapacity+' de 10 contas';
+ note.hidden=lifeCapacity===null&&lifeAuthMode==='login';
+ note.textContent=lifeCapacity===0?'Limite de 10 contas atingido. Quem já tem conta pode entrar normalmente.':lifeCapacity===null?(lifeCapacityLoading?'Verificando vagas…':'Não foi possível confirmar vagas agora. Ao criar a conta, tentaremos novamente.'):lifeCapacity===1?'1 vaga disponível de 10 contas':'Disponíveis '+lifeCapacity+' de 10 contas';
 }
 async function lifeRefreshCapacity(){
- lifeCapacity=await lifeReadCapacity();lifeRenderSignupAvailability();return lifeCapacity;
+ const seq=++lifeCapacitySeq;lifeCapacityLoading=true;lifeRenderSignupAvailability();
+ const slots=await lifeReadCapacity();
+ if(seq===lifeCapacitySeq){lifeCapacity=slots;lifeCapacityLoading=false;lifeRenderSignupAvailability()}
+ return slots;
 }
 function lifeSwitchAuthMode(mode){
- lifeAuthMode=mode==='signup'&&lifeCapacity!==null&&lifeCapacity>0?'signup':'login';
+ lifeAuthMode=mode==='signup'?'signup':'login';
  const isSignup=lifeAuthMode==='signup',form=gate.querySelector('#authForm');
  gate.querySelector('#authTitle').textContent=isSignup?'Crie seu espaço':'Bem-vindo ao LIFE';
  gate.querySelector('#authSubtitle').textContent=isSignup?'Organize sua vida em uma conta pessoal, só sua.':'Entre na sua conta para continuar.';
@@ -1683,13 +1686,13 @@ function lifeSwitchAuthMode(mode){
  if(isSignup)password.setAttribute('minlength','8');else password.removeAttribute?.('minlength');
  lifeRenderSignupAvailability();
 }
-function lifeToggleAuthMode(){if(lifeAuthBusy)return;lifeSwitchAuthMode(lifeAuthMode==='signup'?'login':'signup');msg('')}
+function lifeToggleAuthMode(){if(lifeAuthBusy)return;lifeSwitchAuthMode(lifeAuthMode==='signup'?'login':'signup');msg('');lifeRefreshCapacity()}
 function showLogin(){gate.querySelector('#authForm').hidden=false;gate.querySelector('#authActions').hidden=false;lifeSwitchAuthMode('login');lifeRefreshCapacity()}
 function lifeAuthError(error){
  const message=String(error?.message||'');
  if(/rate limit|over_email_send_rate_limit/i.test(message))return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
  if(/email not confirmed/i.test(message))return 'Confirme o e-mail antes de entrar.';
- if(/invalid login credentials/i.test(message))return 'E-mail ou senha incorretos.';
+ if(/invalid login credentials/i.test(message))return 'E-mail ou senha incorretos. Se ainda não tem conta, clique em Criar minha conta.';
  return 'Não foi possível concluir. Confira os dados e tente novamente.';
 }
 function msg(t){status.textContent=t;gate.querySelector('#loginMessage').textContent=t}
@@ -1774,7 +1777,7 @@ gate.querySelector('#authForm').onsubmit=async e=>{
  try{
   if(signup){
     const slots=await lifeRefreshCapacity();
-    if(slots===null||slots===0){msg(slots===0?'Limite de 10 contas atingido.':'Cadastros temporariamente fechados.');return}
+    if(slots===null||slots===0){msg(slots===0?'Limite de 10 contas atingido.':'Não foi possível liberar o cadastro agora. Verifique sua conexão e tente novamente.');return}
     const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:'https://oleviaguiar.github.io/life/',data:{life_start_empty:true}}});
     if(error)throw error;
     form.reset();
