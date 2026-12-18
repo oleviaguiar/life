@@ -6,9 +6,9 @@ begin;
 -- Serializes installation with any concurrent Auth user inserts/deletes.
 lock table auth.users in share row exclusive mode;
 
-create schema if not exists life_internal;
+create schema life_internal;
 revoke all on schema life_internal from public, anon, authenticated;
-create table if not exists life_internal.account_quota (
+create table life_internal.account_quota (
   singleton boolean primary key default true check (singleton),
   occupied integer not null check (occupied between 0 and 10),
   signup_enabled boolean not null default false
@@ -25,12 +25,11 @@ begin
     raise exception 'LIFE currently has more than 10 Auth users. Review the count before applying the limit.';
   end if;
   insert into life_internal.account_quota(singleton,occupied,signup_enabled)
-    values (true,total,false)
-    on conflict (singleton) do update set occupied=excluded.occupied,signup_enabled=false;
+    values (true,total,false);
 end;
 $$;
 
-create or replace function life_internal.track_auth_user()
+create function life_internal.track_auth_user()
 returns trigger
 language plpgsql
 security definer
@@ -69,48 +68,49 @@ end;
 $$;
 revoke all on function life_internal.track_auth_user() from public, anon, authenticated;
 
-drop trigger if exists life_reserve_account on auth.users;
 create trigger life_reserve_account
   after insert or delete on auth.users
   for each row execute function life_internal.track_auth_user();
 
 -- The unauthenticated UI may read only the aggregate number of available slots,
 -- never identities, email addresses, or contents of accounts. NULL means closed.
-create or replace function public.life_signup_capacity()
+grant usage on schema life_internal to anon, authenticated;
+grant select (singleton, occupied, signup_enabled) on table life_internal.account_quota to anon, authenticated;
+create policy life_capacity_read on life_internal.account_quota
+  for select to anon, authenticated using (true);
+
+create function public.life_signup_capacity()
 returns integer
 language sql
 stable
-security definer
+security invoker
 set search_path = ''
 as $$
   select case when signup_enabled then 10-occupied else null end
   from life_internal.account_quota where singleton
 $$;
-revoke all on function public.life_signup_capacity() from public;
+revoke all on function public.life_signup_capacity() from public, anon, authenticated;
 grant execute on function public.life_signup_capacity() to anon, authenticated;
 
 -- Add an independent restrictive policy so broader legacy permissive policies
 -- cannot expose another account's data. Preserve existing users and records.
 alter table public.life_data enable row level security;
-drop policy if exists life_account_isolation on public.life_data;
 create policy life_account_isolation on public.life_data
   as restrictive for all to authenticated
   using ((select auth.uid())=user_id)
   with check ((select auth.uid())=user_id);
 
 -- Explicit owner-only policies cover the three operations the application needs.
-drop policy if exists life_owner_select on public.life_data;
 create policy life_owner_select on public.life_data for select to authenticated
   using ((select auth.uid())=user_id);
-drop policy if exists life_owner_insert on public.life_data;
 create policy life_owner_insert on public.life_data for insert to authenticated
   with check ((select auth.uid())=user_id);
-drop policy if exists life_owner_update on public.life_data;
 create policy life_owner_update on public.life_data for update to authenticated
   using ((select auth.uid())=user_id) with check ((select auth.uid())=user_id);
 
 -- An anonymous browser must never read or write user data.
 revoke all on table public.life_data from public, anon;
+revoke truncate, references, trigger on table public.life_data from authenticated;
 grant select,insert,update on table public.life_data to authenticated;
 
 commit;
