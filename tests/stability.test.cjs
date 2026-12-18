@@ -620,3 +620,32 @@ test('renderização usa altura proporcional e título com intervalo, sem mudar 
  assert.match(script,/if\(addTask\(e\)\)modal.close/);
  assert.match(script,/function calendarEvents\(d\).*?t.time\|\|''/);
 });
+
+test('exclusão pelo editor atua só na atividade escolhida, salva e fecha janela após confirmar',()=>{
+ const a=script.indexOf('function taskDeleteButton('),b=script.indexOf('function taskForm(',a);
+ const editor={open:true,close(){this.open=false}},c=vm.createContext({editor,document:{getElementById:()=>editor},confirm:()=>true});
+ vm.runInContext("let writes=0,s={tasks:[{id:'a',time:'09:00',endTime:'11:00',project:'p'},{id:'b',time:'12:00',project:'p'}],projects:[{id:'p'}]};function save(){writes++}"+script.slice(a,b),c);
+ assert.equal(vm.runInContext("deleteTaskFromEditor('a')",c),true);
+ assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(s.tasks.map(t=>t.id))',c)),['b']);
+ assert.equal(vm.runInContext('s.projects.length',c),1);
+ assert.equal(vm.runInContext('writes',c),1);assert.equal(editor.open,false);
+ assert.equal(vm.runInContext("deleteTaskFromEditor('a')",c),false);
+ assert.equal(vm.runInContext('writes',c),1);
+});
+test('cancelar exclusão mantém atividade, janela e sincronização intactas',()=>{
+ const a=script.indexOf('function taskDeleteButton('),b=script.indexOf('function taskForm(',a);
+ const editor={open:true,close(){this.open=false}},c=vm.createContext({document:{getElementById:()=>editor},confirm:()=>false});
+ vm.runInContext("let writes=0,s={tasks:[{id:'a'}]};function save(){writes++}"+script.slice(a,b),c);
+ assert.equal(vm.runInContext("deleteTaskFromEditor('a')",c),false);
+ assert.equal(vm.runInContext('s.tasks.length',c),1);
+ assert.equal(vm.runInContext('writes',c),0);assert.equal(editor.open,true);
+});
+test('ícone de lixeira acessível está disponível no editor do calendário e na lista diária',()=>{
+ const a=script.indexOf('function taskDeleteButton('),b=script.indexOf('function del(',a);
+ const c=vm.createContext({esc:x=>String(x),dbGlyph:()=>'<svg></svg>'});
+ vm.runInContext(script.slice(a,b),c);
+ const editor=vm.runInContext("taskDeleteButton('a',true)",c),row=vm.runInContext("taskDeleteButton('a')",c);
+ assert.match(editor,/type="button"/);assert.match(editor,/aria-label="Excluir atividade"/);assert.match(editor,/onclick="deleteTaskFromEditor\(this.dataset.taskId\)"/);
+ assert.match(row,/onclick="del\('tasks',this.dataset.taskId\)"/);
+ assert.match(script,/taskDeleteButton\(x.id,true\)/);assert.match(script,/taskDeleteButton\(t.id\)/);
+});
