@@ -15,7 +15,10 @@ const entry = (name, updated_at='2026-12-18T10:00:00.000Z') => ({data:{state:sta
 function harness({remote=null, initial={}, failed=false, confirmation=true, delayWrite=false}={}) {
   const map = new Map(Object.entries(initial));
   let writes=0, downloads=0, offline=failed, release=null, nextDelay=delayWrite;
-  const node = () => ({style:{},textContent:'',hidden:false,open:false,setAttribute(){},addEventListener(){},prepend(){},append(){},showModal(){this.open=true},close(){this.open=false},querySelector(){return node()}});
+  const node = () => {
+    const children=new Map();
+    return {style:{},textContent:'',hidden:false,open:false,setAttribute(){},removeAttribute(){},addEventListener(){},prepend(){},append(){},showModal(){this.open=true},close(){this.open=false},querySelector(selector){if(!children.has(selector))children.set(selector,node());return children.get(selector)}};
+  };
   const memory = {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};
   const document = {documentElement:{dataset:{theme:'dark'}},createElement:node,querySelector:node,body:node()};
   function query(){
@@ -543,4 +546,24 @@ test('migração tem limite atômico, fechamento por padrão, registro vazio e i
  assert.match(sql,/as restrictive for all to authenticated/i);
  assert.match(sql,/with check \(\(select auth\.uid\(\)\)=user_id\)/i);
  assert.match(sql,/revoke all on table public\.life_data from public, anon/i);
+});
+
+test('botão de criação permanece visível e permite abrir o formulário enquanto consulta falha ou demora',()=>{
+ const h=harness();
+ h.run("lifeCapacity=null;lifeSwitchAuthMode('login')");
+ assert.equal(h.run("gate.querySelector('#authSwitch').hidden"),false);
+ assert.equal(h.run("gate.querySelector('#authSwitch').disabled"),false);
+ h.run("lifeSwitchAuthMode('signup')");
+ assert.equal(h.run('lifeAuthMode'),'signup');
+ assert.equal(h.run("gate.querySelector('#authConfirmLabel').hidden"),false);
+ assert.match(h.run("gate.querySelector('#authAvailability').textContent"),/Não foi possível confirmar vagas/);
+ h.run('lifeCapacityLoading=true;lifeRenderSignupAvailability()');
+ assert.match(h.run("gate.querySelector('#authAvailability').textContent"),/Verificando vagas/);
+});
+test('limite atingido mantém opção de cadastro visível, porém bloqueada',()=>{
+ const h=harness();
+ h.run("lifeCapacity=0;lifeSwitchAuthMode('login')");
+ assert.equal(h.run("gate.querySelector('#authSwitch').hidden"),false);
+ assert.equal(h.run("gate.querySelector('#authSwitch').disabled"),true);
+ assert.match(h.run("gate.querySelector('#authAvailability').textContent"),/Limite de 10 contas atingido/);
 });
