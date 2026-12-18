@@ -388,7 +388,7 @@ function life20Harness(){
  vm.runInContext(`let next=0;
  function uid(){return 'new-'+(++next)}
  function date(d){return [String(d.getFullYear()).padStart(4,'0'),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
- function timeString(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+ ${script.slice(script.indexOf('function timeMinute('),script.indexOf('function timelineClick('))}
  function moneyCategoryKey(v){return String(v??'').trim().toLocaleLowerCase('pt-BR')}
  let s={tasks:[{id:'t',name:'Preparar repertório',date:'2026-12-18',time:'09:15',done:true,project:'p',color:'#123456'}],projects:[{id:'p',name:'Música',description:'Revisar arranjos'}],lists:[{id:'l',name:'Biblioteca',items:[{id:'r',name:'Meditações',cells:{author:'Marco Aurélio'}}]}],money:[{id:'a',name:'Almoço',category:'Alimentação',type:'Despesa',value:50,date:'2026-12-18'},{id:'b',name:'Salário',category:'Trabalho',type:'Receita',value:1000,date:'2027-01-01'},{id:'c',name:'Mercado',category:'Alimentação',type:'Despesa',value:150,date:'2027-01-15'}],moneyRules:[{id:'rr',name:'Internet',category:'Casa',value:99.9,type:'Despesa',frequency:'monthly',startDate:'2026-12-31'}]};
  `+script.slice(a,b),c);
@@ -566,4 +566,57 @@ test('limite atingido mantém opção de cadastro visível, porém bloqueada',()
  assert.equal(h.run("gate.querySelector('#authSwitch').hidden"),false);
  assert.equal(h.run("gate.querySelector('#authSwitch').disabled"),true);
  assert.match(h.run("gate.querySelector('#authAvailability').textContent"),/Limite de 10 contas atingido/);
+});
+
+test('intervalos reservam a duração exata, reutilizam a coluna ao terminar e mantêm atividades antigas',()=>{
+ const run=calendarHarness();
+ const g=run("timelineLayout([{id:'a',time:'09:00',endTime:'11:00'},{id:'b',time:'09:30',endTime:'10:00'},{id:'c',time:'10:00',endTime:'10:15'},{id:'d',time:'11:00',endTime:'11:15'},{id:'e',time:'12:00'}])");
+ assert.equal(g[0].lanes,2);
+ assert.equal(g[0].entries[0].end-g[0].entries[0].minute,120);
+ assert.equal(g[0].entries[1].lane,1);assert.equal(g[0].entries[2].lane,1);
+ assert.equal(g[1].entries[0].lane,0);assert.equal(g[1].entries[0].end-g[1].entries[0].minute,15);
+ assert.equal(g[2].entries[0].explicitEnd,null);
+ assert.equal(g[2].entries[0].end-g[2].entries[0].minute,60);
+});
+test('término opcional exige início e horário posterior, incluindo meia-noite ao final do mesmo dia',()=>{
+ const run=calendarHarness();
+ assert.equal(run("validTaskSchedule({time:'',endTime:'12:00'})"),false);
+ assert.equal(run("validTaskSchedule({time:'10:00',endTime:'10:00'})"),false);
+ assert.equal(run("validTaskSchedule({time:'10:00',endTime:'09:00'})"),false);
+ assert.equal(run("validTaskSchedule({time:'23:45',endTime:'24:00'})"),true);
+ assert.equal(run("validTaskSchedule({time:'10:00',endTime:''})"),true);
+ assert.equal(run("taskTimeLabel({time:'09:00',endTime:'11:00'})"),'09:00 – 11:00');
+ assert.equal(run("taskTimeLabel({time:'09:00'})"),'09:00');
+ assert.equal(run("taskTimeLabel({time:'09:00',endTime:'08:00'})"),'09:00');
+});
+test('opções de término têm 15 minutos, não ultrapassam o mesmo dia e respeitam horários antigos',()=>{
+ const a=script.indexOf('function scheduleEndChoices('),b=script.indexOf('function scheduleEndOptions(',a);
+ const c=vm.createContext({});
+ vm.runInContext(script.slice(script.indexOf('function timeMinute('),script.indexOf('function timelineClick('))+script.slice(a,b),c);
+ const run=expr=>JSON.parse(JSON.stringify(vm.runInContext(expr,c)));
+ assert.deepEqual(run("scheduleEndChoices('23:15','')"),['23:30','23:45','24:00']);
+ assert.deepEqual(run("scheduleEndChoices('','')"),[]);
+ assert.deepEqual(run("scheduleEndChoices('23:30','23:50')"),['23:45','23:50','24:00']);
+});
+test('arrastar intervalos preserva duração e respeita a meia-noite; mover ao dia inteiro remove horários',()=>{
+ const run=life20Harness();
+ run("s.tasks[0].endTime='11:15'");
+ assert.deepEqual(run("lifeScheduleMove(s.tasks[0],'2026-12-19','time',735/1440)"),{date:'2026-12-19',time:'12:15',endTime:'14:15'});
+ assert.deepEqual(run("lifeScheduleMove(s.tasks[0],'2026-12-19','time',1)"),{date:'2026-12-19',time:'22:00',endTime:'24:00'});
+ assert.deepEqual(run("lifeScheduleMove(s.tasks[0],'2026-12-19','date',0)"),{date:'2026-12-19',time:'09:15',endTime:'11:15'});
+ assert.deepEqual(run("lifeScheduleMove(s.tasks[0],'2026-12-19','untimed',0)"),{date:'2026-12-19',time:'',endTime:''});
+ const copy=run("lifeDuplicateTasks(s,'t','2026-12-19','once',1)")[0];assert.equal(copy.endTime,'11:15');
+});
+test('renderização usa altura proporcional e título com intervalo, sem mudar o mês compacto',()=>{
+ const a=script.indexOf('function timeMinute('),b=script.indexOf('function unscheduledEvents(',a);
+ const c=vm.createContext({calendarMode:'week',dayTasks:()=>[{id:'x',name:'Mixagem',time:'09:00',endTime:'11:00',done:false},{id:'y',name:'Intervalo',time:'11:00',endTime:'11:15'}],taskColor:()=> '#889dde',esc:x=>String(x),lifeDragAttributes:()=>'',lifeDragGrip:()=>''});
+ vm.runInContext(script.slice(a,b),c);
+ const h=vm.runInContext("timelineEvents('2026-12-18')",c);
+ assert.match(h,/top:37.5%;height:8.333333333333332%/);
+ assert.match(h,/09:00 – 11:00 · Mixagem/);
+ assert.match(h,/timeline-tiny/);
+ assert.match(script,/scheduleFields\(x.date,x.time,x.endTime\)/);
+ assert.match(script,/name="endTime"/);
+ assert.match(script,/if\(addTask\(e\)\)modal.close/);
+ assert.match(script,/function calendarEvents\(d\).*?t.time\|\|''/);
 });
