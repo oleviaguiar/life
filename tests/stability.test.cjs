@@ -796,3 +796,56 @@ test('regras de tela preservam desktop e habilitam iPad, safe areas, teclado, co
  assert.match(html,/\.life-finance-transactions \.life-money-form\{display:none\}/);
  assert.match(html,/\.project-card-steps\{display:none\}/);
 });
+
+test('biblioteca de modelos contém as seis escolhas aprovadas e nenhum dado pré-preenchido',()=>{
+ const src=script.slice(script.indexOf('/* LIFE — curated list templates'),script.indexOf('function editList(',script.indexOf('/* LIFE — curated list templates')));
+ const c=vm.createContext({esc:v=>String(v)});
+ vm.runInContext('let i=0;function uid(){return "f"+(++i)};'+src,c);
+ const get=x=>JSON.parse(JSON.stringify(vm.runInContext(x,c)));
+ assert.deepEqual(get('Object.keys(dbTemplates)'),['Biblioteca','Estudos bíblicos','Produção musical','Conteúdo','Compras','Lista em branco']);
+ const music=get("dbTemplateSchema('Produção musical')");
+ assert.equal(music.nameLabel,'Música');
+ assert.deepEqual(music.columns.map(c=>[c.name,c.type]),[['Artista','texto'],['Álbum','texto'],['BPM','número'],['Tom','texto'],['Etapa','status'],['Prazo','data'],['Observações','longo']]);
+ assert.match(music.columns.find(c=>c.name==='Etapa').options,/Mixagem,Masterização/);
+ assert.equal(music.metrics.length,1);assert.equal(music.metrics[0].op,'count');
+ const books=get("dbTemplateSchema('Biblioteca')");
+ assert.equal(books.nameLabel,'Livro');assert.equal(books.metrics.find(m=>m.op==='avg').col,books.columns.find(c=>c.name==='Nota').id);
+ assert.deepEqual(get("dbTemplateSchema('Lista em branco').columns"),[]);
+ assert.match(get('dbTemplateCards()'),/Produção musical/);assert.doesNotMatch(get('dbTemplateCards()'),/Pessoas|Clientes/);
+ assert.equal((get('dbTemplateCards()').match(/class="db-template-card"/g)||[]).length,6);
+ assert.notEqual(get("dbTemplateSchema('Biblioteca').columns[0].id"),get("dbTemplateSchema('Biblioteca').columns[0].id"));
+ assert.match(script,/const x=\{\.\.\.a,\.\.\.dbTemplateSchema\(key\),id:uid\(\),items:\[\]\}/);
+});
+test('filtros simultâneos por coluna preservam dados e combinam busca, status e números',()=>{
+ const run=listsHarness();
+ assert.deepEqual(run("dbAdvanced.l=[{col:'author',op:'eq',value:'MARCO AURÉLIO'},{col:'rating',op:'min',value:2},{col:'rating',op:'max',value:3}];dbVisibleRows(dbGet('l')).map(r=>r.id)"),['a']);
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'medita',{col:'status',value:'Lendo'}).map(r=>r.id)"),['a']);
+ assert.deepEqual(run("dbVisibleRows(dbGet('l'),'',{col:'status',value:'Lido'}).map(r=>r.id)"),[]);
+ assert.equal(run("dbGet('l').items.length"),4);
+ assert.match(run("dbAdvancedButton(dbGet('l'))"),/3 ativos/);
+ assert.match(run("dbAdvancedFields(dbGet('l'))"),/data-db-col="rating" data-db-op="min"/);
+ assert.match(run("dbAdvancedFields(dbGet('l'))"),/Marco Aurélio/);
+ assert.deepEqual(run("dbForgetAdvanced('l','rating');dbAdvanced.l.map(f=>f.col)"),['author']);
+ assert.equal(run("dbReset('l');Boolean(dbAdvanced.l)"),false);
+});
+test('intervalo de BPM e prazo, texto longo e filtro por tom exacto',()=>{
+ const run=listsHarness();
+ assert.deepEqual(run(`s.lists.push({id:'m',nameLabel:'Música',name:'Produção',columns:[{id:'artist',name:'Artista',type:'texto'},{id:'album',name:'Álbum',type:'texto'},{id:'bpm',name:'BPM',type:'número'},{id:'key',name:'Tom',type:'texto'},{id:'deadline',name:'Prazo',type:'data'},{id:'notes',name:'Observações',type:'longo'}],items:[{id:'one',name:'Faixa 1',cells:{artist:'A',album:'X',bpm:'115',key:'C',deadline:'2027-01-15',notes:'Revisar mixagem'}},{id:'two',name:'Faixa 2',cells:{artist:'A',album:'Y',bpm:'125',key:'Cm',deadline:'2027-01-20'}},{id:'three',name:'Faixa 3',cells:{artist:'B',album:'X',bpm:'',key:'C',deadline:'2027-01-15'}}]});
+ dbAdvanced.m=[{col:'artist',op:'eq',value:'A'},{col:'album',op:'eq',value:'X'},{col:'key',op:'eq',value:'C'},{col:'bpm',op:'min',value:110},{col:'bpm',op:'max',value:120},{col:'deadline',op:'min',value:'2027-01-01'},{col:'deadline',op:'max',value:'2027-01-31'},{col:'notes',op:'contains',value:'MIXAGEM'}];dbVisibleRows(dbGet('m')).map(r=>r.id)`),['one']);
+ assert.deepEqual(run("dbAdvanced.m=[{col:'key',op:'eq',value:'C'}];dbVisibleRows(dbGet('m')).map(r=>r.id)"),['one','three']);
+ assert.deepEqual(run("dbAdvanced.m=[{col:'bpm',op:'min',value:0}];dbVisibleRows(dbGet('m')).map(r=>r.id)"),['one','two']);
+ assert.match(run("dbAdvancedFields(dbGet('m'))"),/data-db-col="deadline" data-db-op="max"/);
+ assert.match(run("dbAdvancedFields(dbGet('m'))"),/data-db-col="notes" data-db-op="contains"/);
+ assert.equal(run("dbAdvancedError([{col:'bpm',op:'min',value:120},{col:'bpm',op:'max',value:90}])").includes('limite'),true);
+});
+test('leitura de filtros interpreta tipos, vazios e rejeita valores inválidos',()=>{
+ const run=listsHarness();
+ assert.deepEqual(run(`dbReadAdvanced(dbGet('l'),[
+ {dataset:{dbCol:'status',dbOp:'eq'},value:'"Lido"'},
+ {dataset:{dbCol:'check',dbOp:'eq'},value:'false'},
+ {dataset:{dbCol:'rating',dbOp:'min'},value:'0'},
+ {dataset:{dbCol:'rating',dbOp:'max'},value:'abc'},
+ {dataset:{dbCol:'unknown',dbOp:'eq'},value:'"X"'},
+ {dataset:{dbCol:'author',dbOp:'eq'},value:'""'}
+ ])`),[{col:'status',op:'eq',value:'Lido'},{col:'check',op:'eq',value:false},{col:'rating',op:'min',value:0},{col:'author',op:'eq',value:''}]);
+});
