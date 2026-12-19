@@ -1268,7 +1268,35 @@ html[data-life-auth=locked] .life-mobile-nav,html[data-life-auth=locked] .life-m
 @keyframes life-mobile-toast{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(prefers-reduced-motion:reduce){dialog[open]:not(.life-auth-gate),#life-toast{animation:none!important}}
 
-</style><div class="life-plasma" aria-hidden="true"><i></i><i></i><i></i></div><aside><h1 class="life-brand"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI1IiBmaWxsPSIjMTExMTExIi8+PHBhdGggZD0iTTMwIDI0VjY4UTMwIDc2IDM5IDc2SDczIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMTIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIvPjxjaXJjbGUgY3g9IjcwIiBjeT0iMzIiIHI9IjE2IiBzdHJva2U9IiM1MzhBRjAiIHN0cm9rZS13aWR0aD0iNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iODMgMTAxIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHRyYW5zZm9ybT0icm90YXRlKC05MCA3MCAzMikiLz48Y2lyY2xlIGN4PSI3MCIgY3k9IjMyIiByPSI4IiBzdHJva2U9IiM1MEI5OTEiIHN0cm9rZS13aWR0aD0iNCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMzcgNTAuMjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgdHJhbnNmb3JtPSJyb3RhdGUoLTkwIDcwIDMyKSIvPjwvc3ZnPg==" alt="" width="40" height="40">life<span style="color:var(--accent)">.</span></h1><small>MEU ESPAÇO PESSOAL</small><nav id="nav" aria-label="Menu principal"></nav><div class="sidebottom"><button id="themeBtn" onclick="toggleTheme()">◐ Alternar aparência</button><button onclick="backup()">↓ Exportar backup</button><label>↑ Restaurar backup<input type="file" accept=".json" onchange="restore(event)"></label><button id="plasmaBtn" type="button" onclick="togglePlasma()" aria-pressed="true">Desativar fundo animado</button><small> LIFE · 3.0</small></div></aside><main id="main"></main><nav id="lifeMobileNav" class="life-mobile-nav" aria-label="Navegação principal no celular"></nav><button id="lifeMobileFab" class="life-mobile-fab" type="button" aria-label="Nova atividade" onclick="lifeMobileQuick()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><dialog id="lifeMobileMore"></dialog><dialog id="lifeMobileActions"></dialog><dialog id="schedulePicker"></dialog><dialog id="listEditor"></dialog><dialog id="editor"></dialog><dialog id="dayDetails"></dialog><dialog id="globalFinder" class="life-finder"></dialog><div id="life-drag-hint" hidden aria-hidden="true"></div><div id="life-toast" role="status" aria-live="polite" hidden></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+/* Curated library + per-column filters; use one compact toolbar across devices. */
+.db-template-library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+.db-template-library .db-template-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;gap:5px;min-width:0;padding:12px;border:1px solid var(--line);background:var(--panel);border-radius:13px;white-space:normal}
+.db-template-library .db-template-card:hover{border-color:var(--accent);background:var(--soft)}
+.db-template-symbol{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:10px;background:color-mix(in srgb,var(--template-color) 18%,var(--panel));color:var(--template-color);font-size:22px;line-height:1}
+.db-template-card b{font-size:14px;font-weight:700;word-break:normal}
+.db-template-card small{font-size:11px;line-height:1.45;overflow-wrap:anywhere;margin:0;color:var(--muted)}
+.db-empty .db-template-library{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}
+.db-template-preview{display:grid;gap:7px;margin:0 0 3px}
+.db-template-preview>div{display:flex;gap:4px;flex-wrap:wrap}
+.db-template-preview span{background:var(--soft);border-radius:6px;padding:4px 7px;color:var(--ink);font-size:12px}
+.db-advanced-button{border:1px solid var(--line)!important;background:var(--panel);border-radius:8px;white-space:nowrap}
+.db-advanced-button[aria-pressed=true]{color:var(--accent-text);border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 13%,var(--panel))}
+.db-advanced-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;width:100%;min-width:0;align-items:start}
+.db-advanced-fields>label,.db-advanced-fields input,.db-advanced-fields select{width:100%;min-width:0;max-width:100%}
+.db-advanced-range{grid-column:1/-1;margin:0;padding:7px 9px 9px;border:1px solid var(--line);border-radius:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.db-advanced-range legend{padding:0 4px;color:var(--muted);font-size:13px}
+.db-advanced-error{color:#d76872;font-size:13px;margin:0}
+.db-advanced-error[hidden]{display:none!important}
+@media(max-width:600px){
+ .db-template-library{gap:7px}
+ .db-template-library .db-template-card{padding:11px;min-height:105px}
+ .db-template-card small{font-size:11px}
+ .db-advanced-fields{gap:10px 7px}
+ .db-advanced-fields select,.db-advanced-fields input{font-size:16px;min-height:42px}
+ .db-advanced-range{gap:5px;padding:6px}
+}
+
+</style><div class="life-plasma" aria-hidden="true"><i></i><i></i><i></i></div><aside><h1 class="life-brand"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI1IiBmaWxsPSIjMTExMTExIi8+PHBhdGggZD0iTTMwIDI0VjY4UTMwIDc2IDM5IDc2SDczIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMTIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIvPjxjaXJjbGUgY3g9IjcwIiBjeT0iMzIiIHI9IjE2IiBzdHJva2U9IiM1MzhBRjAiIHN0cm9rZS13aWR0aD0iNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iODMgMTAxIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHRyYW5zZm9ybT0icm90YXRlKC05MCA3MCAzMikiLz48Y2lyY2xlIGN4PSI3MCIgY3k9IjMyIiByPSI4IiBzdHJva2U9IiM1MEI5OTEiIHN0cm9rZS13aWR0aD0iNCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMzcgNTAuMjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgdHJhbnNmb3JtPSJyb3RhdGUoLTkwIDcwIDMyKSIvPjwvc3ZnPg==" alt="" width="40" height="40">life<span style="color:var(--accent)">.</span></h1><small>MEU ESPAÇO PESSOAL</small><nav id="nav" aria-label="Menu principal"></nav><div class="sidebottom"><button id="themeBtn" onclick="toggleTheme()">◐ Alternar aparência</button><button onclick="backup()">↓ Exportar backup</button><label>↑ Restaurar backup<input type="file" accept=".json" onchange="restore(event)"></label><button id="plasmaBtn" type="button" onclick="togglePlasma()" aria-pressed="true">Desativar fundo animado</button><small> LIFE · 3.0.1</small></div></aside><main id="main"></main><nav id="lifeMobileNav" class="life-mobile-nav" aria-label="Navegação principal no celular"></nav><button id="lifeMobileFab" class="life-mobile-fab" type="button" aria-label="Nova atividade" onclick="lifeMobileQuick()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><dialog id="lifeMobileMore"></dialog><dialog id="lifeMobileActions"></dialog><dialog id="schedulePicker"></dialog><dialog id="listEditor"></dialog><dialog id="editor"></dialog><dialog id="dayDetails"></dialog><dialog id="globalFinder" class="life-finder"></dialog><div id="life-drag-hint" hidden aria-hidden="true"></div><div id="life-toast" role="status" aria-live="polite" hidden></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 const key='life-v1';const themeKey='life-theme';function applyTheme(){let t=localStorage.getItem(themeKey)|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.getElementById('themeBtn').textContent=t==='dark'?'☀ Modo claro':'☾ Modo escuro'}function toggleTheme(){localStorage.setItem(themeKey,document.documentElement.dataset.theme==='dark'?'light':'dark');applyTheme();applyAccent();queueCloud()}applyTheme();applyPlasma();function applyPlasma(){let enabled=true;try{enabled=localStorage.getItem('life-plasma-enabled')!=='off'}catch(e){}document.documentElement.dataset.plasma=enabled?'on':'off';const b=document.getElementById('plasmaBtn');if(b){b.textContent=enabled?'Desativar fundo animado':'Ativar fundo animado';b.setAttribute('aria-pressed',String(enabled))}}function togglePlasma(){const enabled=document.documentElement.dataset.plasma!=='off';try{localStorage.setItem('life-plasma-enabled',enabled?'off':'on')}catch(e){return}applyPlasma()}const icons=['<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>','<path d="m3 6 2 2 4-4M12 6h9M3 13l2 2 4-4M12 13h9M3 20h6m3 0h9"/>','<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>','<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>','<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3v6h6a8 8 0 0 0-6-6z"/>','<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h1m3 0h6M7 13h1m3 0h6M7 17h1m3 0h6"/>'];let s={tasks:[],projects:[],money:[],lists:[]};let page=0,month=new Date();month.setDate(1);const names=['Visão geral','Lembretes','Calendário','Projetos','Finanças','Listas'];const softColors=['#8ca5dc','#83b6a4','#b0a0d5','#d2b08c','#d39b9b','#d6a1be','#86b9c3','#d5c584','#898dbd','#92959d'];const colors=['#538af0','#50b991','#aa84db','#e5a255','#e16b70','#db83ad','#39b5bc','#d8bf56','#7775d6','#929292'];const colorNames=['Azul','Verde','Roxo','Laranja','Vermelho','Rosa','Turquesa','Amarelo','Índigo','Cinza'];const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const date=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const today=()=>date(new Date());const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random());function validColor(c,f='#007aff'){return /^#[0-9a-f]{6}$/i.test(c||'')?c:f}function projectColor(p){return validColor(p.color,colors[Math.max(0,s.projects.indexOf(p))%colors.length])}function taskColor(t){return validColor(t.color,s.projects.find(p=>p.id===t.project)?projectColor(s.projects.find(p=>p.id===t.project)):'#007aff')}function accentContrast(c){let rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);let luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];return (luminance+.05)/.055605>=4.5?'#111111':1.05/(luminance+.05)>=4.5?'#ffffff':'#000000'}function applyAccent(){const c='#899dde';document.documentElement.style.setProperty('--accent',c);document.documentElement.style.setProperty('--accent-contrast',accentContrast(c));}function palette(value,attrs='',automatic=false){value=validColor(value).toLowerCase();let options=[...new Set([...(softColors.includes(value)?[]:[value]),...softColors])];return `<span class="palette"><input type="hidden" ${attrs} value="${automatic?'':value}"><button type="button" class="color-trigger" aria-label="Escolher cor" aria-expanded="false" onclick="openPalette(this)"><i style="background:${value}"></i></button><span class="color-pop" hidden>${options.map(c=>`<button type="button" class="color-choice" aria-label="${colorNames[softColors.indexOf(c)]||'Cor anterior'}" aria-pressed="${c===value}" style="--swatch:${c}" onclick="chooseColor(this,'${c}')"></button>`).join('')}</span></span>`}function openPalette(b){let p=b.nextElementSibling,was=p.hidden;document.querySelectorAll('.color-pop').forEach(x=>{x.hidden=true;x.previousElementSibling.setAttribute('aria-expanded','false')});p.hidden=!was;b.setAttribute('aria-expanded',String(was))}function chooseColor(b,c){let p=b.closest('.palette'),el=p.querySelector('input');el.value=c;p.querySelector('.color-trigger i').style.background=c;p.querySelectorAll('.color-choice').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));p.querySelector('.color-pop').hidden=true;p.querySelector('.color-trigger').setAttribute('aria-expanded','false')}document.addEventListener('click',e=>{if(!e.target.closest('.palette'))document.querySelectorAll('.color-pop').forEach(x=>{x.hidden=true;x.previousElementSibling.setAttribute('aria-expanded','false')})});document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.color-pop:not([hidden])').forEach(x=>{x.hidden=true;x.previousElementSibling.setAttribute('aria-expanded','false');x.previousElementSibling.focus()})});function picker(value=colors[0]){return `<label class="colorlabel">Cor ${palette(value,'name="color"')}</label>`}function editItem(k,id){let dd=document.getElementById('dayDetails');if(dd.open)dd.close();let x=s[k].find(t=>t.id===id);if(!x)return;let d=document.getElementById('editor'),project=k==='projects';d.innerHTML=`<div class="sectionhead life-editor-heading"><h2>${project?'Editar projeto':'Editar atividade'}</h2>${project?'':taskDeleteButton(x.id,true)}</div><form id="editForm"><label>Nome<input name="name" required value="${esc(x.name)}"></label>${project?`<label>Prazo<input type="date" name="date" value="${esc(x.date)}"></label>`:scheduleFields(x.date,x.time,x.endTime)}${project?`<label>Descrição<textarea name="description" rows="4">${esc(x.description||'')}</textarea></label>`:`${areaField(x.category)}<label>Projeto<select name="project"><option value="">Sem projeto</option>${s.projects.map(p=>`<option value="${esc(p.id)}" ${p.id===x.project?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`}${project?areaField(x.category)+projectIconPicker(x.icon):''}${picker(project?projectColor(x):taskColor(x))}${!project?`<button type="button" class="life-repeat-button" onclick="openTaskRepeat('${esc(x.id)}')">${lifeGlyph('copy')} Duplicar / repetir atividade</button>`:''}<div class="line"><button type="button" onclick="document.getElementById('editor').close()">Cancelar</button><button class="primary">Salvar alterações</button></div></form>`;d.querySelector('form').onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.target));if(!project&&!validTaskSchedule(values)){alert('O horário de término precisa ser posterior ao início, no mesmo dia.');return}Object.assign(x,values);d.close();save()};d.showModal()}function save(shouldRender=true){try{localStorage.setItem(key,JSON.stringify(s))}catch(e){alert('Não foi possível salvar localmente. Exporte um backup.')}queueCloud();if(shouldRender)render()}function go(i){page=i;render()}function ring(p,c,label,key=''){const target=Math.max(0,Math.min(100,Number(p)||0)),from=key?(lifeRingCache.get(key)??0):target;if(key)lifeRingCache.set(key,target);return `<div class="ring ${from!==target?'life-ring-change':''}" data-ring-key="${esc(key)}" style="--p:${target}%;--motion-from:${from}%;--c:${c}"><span>${label??target+'%'}</span></div>`}function pct(a){return a.length?Math.round(a.filter(x=>x.done).length/a.length*100):0}function tasks(a,options={}){return [...a].sort((x,y)=>(x.date||'').localeCompare(y.date||'')||(x.time||'99:99').localeCompare(y.time||'99:99')).map(t=>{
  const project=s.projects.find(p=>p.id===t.project)?.name||'';
  const meta=options.compact?[!options.omitDate&&t.date?new Date(t.date+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace(/\./g,''):'',taskTimeLabel(t)||(!options.omitDate&&!t.date?'':'Sem horário'),!options.omitProject?project:''].filter(Boolean).join(' · '):[t.date,taskTimeLabel(t),t.category,project].filter(Boolean).join(' · ');
@@ -1558,10 +1586,45 @@ const listSymbols=['☷','✓','♧','♫','☆','♡','▤','◎'];
 let activeList=null;
 function listsView(){
  const visible=allLists().filter(belongs),l=visible.find(x=>x.id===activeList)||visible[0];activeList=l?.id||null;
- return `<div class="db-workspace"><nav class="db-tabs" aria-label="Minhas listas">${visible.map(x=>`<button class="${x.id===activeList?'db-active':''}" aria-current="${x.id===activeList?'page':'false'}" onclick="activeList='${x.id}';render()"><span class="db-tab-symbol" style="--list-color:${validColor(x.color)}">${esc(x.symbol||'☷')}</span><span>${esc(x.name)}</span></button>`).join('')}<button class="db-new-list" onclick="editList()" title="Criar lista">${dbGlyph('plus')}<span>Nova lista</span></button></nav>${l?`<div class="db-heading"><div class="db-title"><span class="db-title-symbol" style="--list-color:${validColor(l.color)}">${esc(l.symbol||'☷')}</span><div><h2>${esc(l.name)}</h2>${l.category?`<small>${esc(l.category)}</small>`:''}</div></div><div class="db-actions">${dbIconButton('edit','Configurar lista',`editList('${l.id}')`)}${dbIconButton('trash','Excluir lista',`removeList('${l.id}')`,true)}</div></div>${tableList(l)}`:`<div class="db-empty"><h2>Crie sua primeira lista</h2><div class="db-templates">${Object.keys(dbTemplates).map(t=>`<button onclick="editList(null,'${t}')"><b>${t}</b><small>${dbTemplates[t].map(c=>c[0]).join(' · ')}</small></button>`).join('')}</div></div>`}</div>`;
+ return `<div class="db-workspace"><nav class="db-tabs" aria-label="Minhas listas">${visible.map(x=>`<button class="${x.id===activeList?'db-active':''}" aria-current="${x.id===activeList?'page':'false'}" onclick="activeList='${x.id}';render()"><span class="db-tab-symbol" style="--list-color:${validColor(x.color)}">${esc(x.symbol||'☷')}</span><span>${esc(x.name)}</span></button>`).join('')}<button class="db-new-list" onclick="editList()" title="Criar lista">${dbGlyph('plus')}<span>Nova lista</span></button></nav>${l?`<div class="db-heading"><div class="db-title"><span class="db-title-symbol" style="--list-color:${validColor(l.color)}">${esc(l.symbol||'☷')}</span><div><h2>${esc(l.name)}</h2>${l.category?`<small>${esc(l.category)}</small>`:''}</div></div><div class="db-actions">${dbIconButton('edit','Configurar lista',`editList('${l.id}')`)}${dbIconButton('trash','Excluir lista',`removeList('${l.id}')`,true)}</div></div>${tableList(l)}`:`<div class="db-empty"><h2>Crie sua primeira lista</h2>${dbTemplateCards()}</div>`}</div>`;
 }
-const dbTemplates={'Tabela simples':[['Descrição','texto'],['Status','status']],'Biblioteca':[['Autor','texto'],['Status','status','Quero ler,Lendo,Lido'],['Nota','nota']],'Anotações':[['Data','data'],['Assunto','texto'],['Texto','longo']],'Checklist':[['Categoria','texto'],['Concluído','checkbox']],'Pessoas':[['Contato','texto'],['Observações','longo']],'Coleções':[['Categoria','texto'],['Nota','nota']]};
-function editList(id,template='Tabela simples'){let l=allLists().find(x=>x.id===id),d=document.getElementById('listEditor');d.innerHTML=`<h2>${l?'Editar lista':'Nova lista'}</h2><form><label>Nome<input name="name" required value="${esc(l?.name||'')}"></label>${l?`<label>Nome da primeira coluna<input name="nameLabel" value="${esc(l.nameLabel||'Nome')}" placeholder="Nome"></label>`:''}${l?'':`<label>Modelo<select name="template">${Object.keys(dbTemplates).map(t=>`<option ${t===template?'selected':''}>${t}</option>`).join('')}</select></label>`}<label>Ícone<select name="symbol">${[...new Set([...(l?.symbol?[l.symbol]:[]),...listSymbols])].map(x=>`<option ${x===l?.symbol?'selected':''}>${esc(x)}</option>`).join('')}</select></label>${areaField(l?.category||areaFilter)}${picker(l?.color||colors[0])}<div class="line"><button type="button" onclick="document.getElementById('listEditor').close()">Cancelar</button>${l?`<button type="button" onclick="removeList('${l.id}')">Excluir lista</button>`:''}<button class="primary">Salvar</button></div></form>`;d.querySelector('form').onsubmit=e=>{e.preventDefault();let a=Object.fromEntries(new FormData(e.target));if(!a.name.trim())return;if(l)Object.assign(l,a);else{let columns=dbTemplates[a.template].map(([name,type,options])=>({id:uid(),name,type,options}));let x={...a,id:uid(),items:[],columns,nameLabel:a.template==='Biblioteca'?'Livro':'Nome'};delete x.template;s.lists=allLists();s.lists.push(x);activeList=x.id}d.close();save()};d.showModal()}
+/* LIFE — curated list templates. Existing lists are never migrated by these definitions. */
+const dbTemplates={
+ 'Biblioteca':{first:'Livro',symbol:'▤',color:'#8ca5dc',columns:[['Autor','texto'],['Status','status','Quero ler,Lendo,Lido'],['Nota','nota'],['Data de leitura','data'],['Observações','longo']],metrics:[['Livros','count','name'],['Nota média','avg','Nota']]},
+ 'Estudos bíblicos':{first:'Tema',symbol:'☆',color:'#d2b08c',columns:[['Passagem','texto'],['Status','status','A estudar,Estudando,Concluído'],['Data','data'],['Anotações','longo']],metrics:[]},
+ 'Produção musical':{first:'Música',symbol:'♫',color:'#b0a0d5',columns:[['Artista','texto'],['Álbum','texto'],['BPM','número'],['Tom','texto'],['Etapa','status','Ideia,Composição,Arranjo,Gravação,Edição,Mixagem,Masterização,Concluída'],['Prazo','data'],['Observações','longo']],metrics:[['Músicas','count','name']]},
+ 'Conteúdo':{first:'Título',symbol:'◎',color:'#d39b9b',columns:[['Plataforma','seleção','YouTube,Instagram,TikTok,Outro'],['Status','status','Ideia,Em produção,Agendado,Publicado'],['Publicação','data'],['Link','link'],['Observações','longo']],metrics:[]},
+ 'Compras':{first:'Produto',symbol:'✓',color:'#83b6a4',columns:[['Preço (R$)','número'],['Prioridade','seleção','Baixa,Média,Alta'],['Status','status','Quero comprar,Pesquisando,Comprado'],['Observações','longo']],metrics:[]},
+ 'Lista em branco':{first:'Nome',symbol:'☷',color:'#8ca5dc',columns:[],metrics:[]}
+};
+function dbTemplateKey(key){return Object.hasOwn(dbTemplates,key)?key:'Lista em branco'}
+function dbTemplateSchema(key,makeId=uid){
+ const template=dbTemplates[dbTemplateKey(key)];
+ const columns=template.columns.map(([name,type,options])=>({id:makeId(),name,type,...(options?{options}:{})}));
+ return {nameLabel:template.first,columns,metrics:template.metrics.map(([name,op,field])=>({id:makeId(),name,op,col:field==='name'?'name':columns.find(c=>c.name===field).id}))};
+}
+function dbTemplateCards(){
+ return '<div class="db-templates db-template-library">'+Object.entries(dbTemplates).map(([key,t])=>'<button type="button" onclick="editList(null,\''+esc(key)+'\')" class="db-template-card"><span class="db-template-symbol" style="--template-color:'+t.color+'">'+t.symbol+'</span><b>'+esc(key)+'</b><small>'+esc(key==='Lista em branco'?'Comece apenas com a coluna de nome.':[t.first,...t.columns.map(c=>c[0])].join(' · '))+'</small></button>').join('')+'</div>';
+}
+function dbChooseTemplate(){
+ const d=document.getElementById('listEditor');
+ d.innerHTML='<div class="sectionhead"><h2>Nova lista</h2><button type="button" class="life-icon" aria-label="Fechar" onclick="this.closest(\'dialog\').close()">'+dbGlyph('close')+'</button></div>'+dbTemplateCards();
+ if(!d.open)d.showModal();
+}
+function editList(id,template){
+ const l=allLists().find(x=>x.id===id),d=document.getElementById('listEditor');
+ if(!l&&!template){dbChooseTemplate();return}
+ const key=dbTemplateKey(template),model=dbTemplates[key],symbol=l?.symbol||model.symbol;
+ const name=l?.name||(key==='Lista em branco'?'':key);
+ d.innerHTML='<div class="sectionhead"><h2>'+(l?'Editar lista':esc(key))+'</h2>'+(!l?'<button type="button" onclick="dbChooseTemplate()" title="Escolher outro modelo">Modelos</button>':'')+'</div><form><label>Nome<input name="name" required value="'+esc(name)+'"></label>'+(l?'<label>Nome da primeira coluna<input name="nameLabel" value="'+esc(l.nameLabel||'Nome')+'" placeholder="Nome"></label>':'<div class="db-template-preview"><small>Colunas incluídas</small><div>'+[model.first,...model.columns.map(c=>c[0])].map(v=>'<span>'+esc(v)+'</span>').join('')+'</div></div>')+'<label>Ícone<select name="symbol">'+[...new Set([symbol,...listSymbols])].map(x=>'<option '+(x===symbol?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>'+areaField(l?.category||areaFilter)+picker(l?.color||model.color)+'<div class="line"><button type="button" onclick="this.closest(\'dialog\').close()">Cancelar</button>'+(l?'<button type="button" onclick="removeList(\''+esc(l.id)+'\')">Excluir lista</button>':'')+'<button class="primary">'+(l?'Salvar':'Criar lista')+'</button></div></form>';
+ d.querySelector('form').onsubmit=e=>{
+  e.preventDefault();const a=Object.fromEntries(new FormData(e.target));a.name=a.name.trim();if(!a.name)return;
+  if(l)Object.assign(l,a);
+  else{const x={...a,...dbTemplateSchema(key),id:uid(),items:[]};s.lists=allLists();s.lists.push(x);activeList=x.id}
+  d.close();save()
+ };
+ if(!d.open)d.showModal();
+}
 function removeList(id){let l=allLists().find(x=>x.id===id);if(l&&confirm('Excluir a lista “'+l.name+'” e todos os seus registros? Esta ação não pode ser desfeita.')){s.lists=allLists().filter(x=>x.id!==id);activeList=allLists().filter(belongs)[0]?.id||null;let d=document.getElementById('listEditor');if(d.open)d.close();save()}}
 function addListEntry(e,id){e.preventDefault();let name=e.target.elements.name.value.trim();if(name){allLists().find(l=>l.id===id).items.push({id:uid(),name,done:false});save()}}
 function toggleListEntry(id,x){let a=allLists().find(l=>l.id===id).items.find(t=>t.id===x);a.done=!a.done;save()}
@@ -1699,9 +1762,9 @@ function dbFilterChoices(l){
  }return choices;
 }
 function dbMatchQuick(r,f){if(!f)return true;const v=dbValue(r,f.col);return typeof f.value==='boolean'?(v===true)===f.value:String(v??'')===f.value}
-function dbVisibleRows(l,search=dbFilter[l.id]||'',filter=dbQuick[l.id],sort=dbSort[l.id]){
- const cols=dbAllColumns(l),q=dbNormalize(search);
- let rows=l.items.filter(r=>(!q||cols.some(c=>dbNormalize(dbValue(r,c.id)).includes(q)))&&dbMatchQuick(r,filter));
+function dbVisibleRows(l,search=dbFilter[l.id]||'',filter=dbQuick[l.id],sort=dbSort[l.id],advanced=dbAdvanced[l.id]||[]){
+ const cols=dbAllColumns(l),q=dbNormalize(search),advancedCols=dbAdvancedCols(l);
+ let rows=l.items.filter(r=>(!q||cols.some(c=>dbNormalize(dbValue(r,c.id)).includes(q)))&&dbMatchQuick(r,filter)&&dbMatchAdvanced(r,advanced,advancedCols));
  const c=sort&&cols.find(c=>c.id===sort.col);
  if(c)rows.sort((a,b)=>{
   const av=dbValue(a,c.id),bv=dbValue(b,c.id),ae=av===''||av==null,be=bv===''||bv==null;
@@ -1725,8 +1788,8 @@ function dbSearch(id,v){if(!dbGet(id))return;dbFilter[id]=v;lifeScheduleSearch("
 function dbSetSort(id,col){
  const l=dbGet(id);if(!l||!dbAllColumns(l).some(c=>c.id===col))return;const old=dbSort[id];dbSort[id]=old?.col===col?(old.dir===1?{col,dir:-1}:undefined):{col,dir:1};dbRefresh(l);
 }
-function dbReset(id){lifeCancelSearch("db:"+id);delete dbSort[id];delete dbFilter[id];delete dbQuick[id]}
-function dbClearFilters(id){lifeCancelSearch("db:"+id);delete dbFilter[id];delete dbQuick[id];render()}
+function dbReset(id){lifeCancelSearch("db:"+id);delete dbSort[id];delete dbFilter[id];delete dbQuick[id];delete dbAdvanced[id]}
+function dbClearFilters(id){lifeCancelSearch("db:"+id);delete dbFilter[id];delete dbQuick[id];delete dbAdvanced[id];render()}
 function dbStatusSummary(l){
  const c=listColumns(l).find(c=>c.type==='status');if(!c)return '';
  const active=dbQuickKey(dbQuick[l.id]),opts=dbFilterChoices(l).find(g=>g.col===c.id)?.options||[];
@@ -1743,7 +1806,7 @@ function dbRefresh(l,searchOnly=false){
  for(const r of order){const tr=nodes.get(r.id);if(!tr)continue;const hidden=!ids.has(r.id);if(tr.hidden!==hidden)tr.hidden=hidden;const next=previous?previous.nextElementSibling:body.firstElementChild;if(tr!==next)body.insertBefore(tr,next);previous=tr}
  const empty=workspace.querySelector('.db-empty-row');empty.hidden=rows.length>0;empty.querySelector('td').textContent=l.items.length?'Nenhum registro corresponde aos filtros.':'Nenhum registro ainda. Adicione uma linha.';
  workspace.querySelector('.db-count').textContent=dbCountText(l,rows);
- workspace.querySelector('.db-filter-reset').hidden=!(dbFilter[l.id]||dbQuick[l.id]);
+ workspace.querySelector('.db-filter-reset').hidden=!(dbFilter[l.id]||dbQuick[l.id]||(dbAdvanced[l.id]||[]).length);
  if(searchOnly)return;
  const summary=workspace.querySelector('.db-status-container'),statusCol=listColumns(l).find(c=>c.type==='status');
  const opts=statusCol?(dbFilterChoices(l).find(g=>g.col===statusCol.id)?.options||[]).filter(o=>o.value!==''||l.items.some(r=>dbMatchQuick(r,{col:statusCol.id,value:''}))):[];
@@ -1757,8 +1820,8 @@ function dbRefresh(l,searchOnly=false){
  for(const th of workspace.querySelectorAll('th[data-sort-col]')){const sort=dbSort[l.id],active=sort?.col===th.dataset.sortCol;th.setAttribute('aria-sort',active?(sort.dir===1?'ascending':'descending'):'none');th.querySelector('.db-sort-icon').innerHTML=dbGlyph(active?(sort.dir===1?'asc':'desc'):'sort')}
 }
 function dbGet(id){return allLists().find(x=>x.id===id)}
-function addColumn(id,cid){let l=dbGet(id),c=listColumns(l).find(x=>x.id===cid),d=document.getElementById('listEditor');d.innerHTML=`<h2>${c?'Editar coluna':'Nova coluna'}</h2><form><label>Nome<input name="name" required value="${esc(c?.name||'')}"></label><label>Tipo<select name="type">${Object.entries(dbTypes).map(([k,v])=>`<option value="${k}" ${k===c?.type?'selected':''}>${v}</option>`).join('')}</select></label><label>Opções de status ou seleção (separadas por vírgula)<input name="options" value="${esc(c?.options||'Pendente,Em andamento,Concluído')}"></label><div class="line"><button type="button" onclick="document.getElementById('listEditor').close()">Cancelar</button>${c?`<button type="button" onclick="dbDeleteColumn('${id}','${cid}')">Excluir coluna</button>`:''}<button class="primary">Salvar</button></div></form>`;d.querySelector('form').onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(e.target));if(c){Object.assign(c,v);if(dbQuick[id]?.col===c.id)delete dbQuick[id]}else l.columns=[...listColumns(l),{...v,id:uid()}];d.close();save()};d.showModal()}
-function dbDeleteColumn(id,cid){if(!confirm('Excluir esta coluna e seus valores?'))return;let l=dbGet(id);l.columns=listColumns(l).filter(c=>c.id!==cid);l.items.forEach(r=>{if(r.cells)delete r.cells[cid]});l.metrics=(l.metrics||[]).filter(m=>m.col!==cid);if(dbSort[id]?.col===cid)delete dbSort[id];if(dbQuick[id]?.col===cid)delete dbQuick[id];document.getElementById('listEditor').close();save()}
+function addColumn(id,cid){let l=dbGet(id),c=listColumns(l).find(x=>x.id===cid),d=document.getElementById('listEditor');d.innerHTML=`<h2>${c?'Editar coluna':'Nova coluna'}</h2><form><label>Nome<input name="name" required value="${esc(c?.name||'')}"></label><label>Tipo<select name="type">${Object.entries(dbTypes).map(([k,v])=>`<option value="${k}" ${k===c?.type?'selected':''}>${v}</option>`).join('')}</select></label><label>Opções de status ou seleção (separadas por vírgula)<input name="options" value="${esc(c?.options||'Pendente,Em andamento,Concluído')}"></label><div class="line"><button type="button" onclick="document.getElementById('listEditor').close()">Cancelar</button>${c?`<button type="button" onclick="dbDeleteColumn('${id}','${cid}')">Excluir coluna</button>`:''}<button class="primary">Salvar</button></div></form>`;d.querySelector('form').onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(e.target));if(c){Object.assign(c,v);if(dbQuick[id]?.col===c.id)delete dbQuick[id];dbForgetAdvanced(id,c.id)}else l.columns=[...listColumns(l),{...v,id:uid()}];d.close();save()};d.showModal()}
+function dbDeleteColumn(id,cid){if(!confirm('Excluir esta coluna e seus valores?'))return;let l=dbGet(id);l.columns=listColumns(l).filter(c=>c.id!==cid);l.items.forEach(r=>{if(r.cells)delete r.cells[cid]});l.metrics=(l.metrics||[]).filter(m=>m.col!==cid);if(dbSort[id]?.col===cid)delete dbSort[id];if(dbQuick[id]?.col===cid)delete dbQuick[id];dbForgetAdvanced(id,cid);document.getElementById('listEditor').close();save()}
 function cellEdit(lid,rid,cid,v){
  const l=dbGet(lid),r=l?.items.find(x=>x.id===rid);if(!r)return;
  if(cid==='name')r.name=v;else if(cid==='done')r.done=v;else r.cells={...r.cells,[cid]:v};
@@ -1786,8 +1849,87 @@ function dbRow(l,r,all,visible){
 }
 function tableList(l){
  const all=dbAllColumns(l),rows=dbVisibleRows(l),ids=new Set(rows.map(r=>r.id)),f=dbFilter[l.id]||'',sort=dbSort[l.id],order=[...rows,...l.items.filter(r=>!ids.has(r.id))];
- return `<div class="db-status-container">${dbStatusSummary(l)}</div><div class="db-metrics">${dbMetricsMarkup(l)}</div><div class="db-table-shell"><div class="db-toolbar"><span class="db-count" role="status">${dbCountText(l,rows)}</span><label class="db-search">${dbGlyph('search')}<input type="search" aria-label="Buscar na lista" placeholder="Buscar…" value="${esc(f)}" oninput="dbSearch('${l.id}',this.value)"></label><div class="db-quick-control">${dbQuickSelect(l)}</div><button class="db-filter-reset" title="Limpar filtros" aria-label="Limpar filtros" ${f||dbQuick[l.id]?'':'hidden'} onclick="dbClearFilters('${l.id}')">${dbGlyph('close')}</button><button class="db-counter-btn" onclick="dbMetric('${l.id}')">${dbGlyph('plus')} Contador</button><button onclick="dbAddRow('${l.id}')" class="primary db-row-add">${dbGlyph('plus')} Nova linha</button></div><div class="table-scroll db-scroll" tabindex="0" aria-label="Tabela de ${esc(l.name)}"><table class="db-table"><thead><tr><th class="db-index" aria-label="Marcar item"></th>${all.map(c=>{const active=sort?.col===c.id;return `<th class="db-type-${c.type==='longo'?'long':c.type==='nota'||c.type==='número'?'number':c.type==='checkbox'?'check':c.type==='data'?'date':c.type==='status'||c.type==='seleção'?'status':c.id==='name'?'name':'text'}" data-sort-col="${esc(c.id)}" aria-sort="${active?(sort.dir===1?'ascending':'descending'):'none'}"><div class="db-colhead"><button type="button" class="db-sort-btn" title="Ordenar por ${esc(c.name)}" onclick="dbSetSort('${l.id}','${c.id}')"><span>${esc(c.name)}</span><span class="db-sort-icon">${dbGlyph(active?(sort.dir===1?'asc':'desc'):'sort')}</span></button>${c.id==='name'?'':dbIconButton('more','Editar ou excluir coluna '+c.name,`addColumn('${l.id}','${c.id}')`)}</div></th>`}).join('')}<th class="db-row-end">${dbIconButton('plus','Adicionar coluna',`addColumn('${l.id}')`)}</th></tr></thead><tbody>${order.map(r=>dbRow(l,r,all,ids.has(r.id))).join('')}<tr class="db-empty-row" ${rows.length?'hidden':''}><td colspan="${all.length+2}">${l.items.length?'Nenhum registro corresponde aos filtros.':'Nenhum registro ainda. Adicione uma linha.'}</td></tr></tbody></table></div></div>`;
+ return `<div class="db-status-container">${dbStatusSummary(l)}</div><div class="db-metrics">${dbMetricsMarkup(l)}</div><div class="db-table-shell"><div class="db-toolbar"><span class="db-count" role="status">${dbCountText(l,rows)}</span><label class="db-search">${dbGlyph('search')}<input type="search" aria-label="Buscar na lista" placeholder="Buscar…" value="${esc(f)}" oninput="dbSearch('${l.id}',this.value)"></label><div class="db-quick-control">${dbQuickSelect(l)}</div>${dbAdvancedButton(l)}<button class="db-filter-reset" title="Limpar filtros" aria-label="Limpar filtros" ${f||dbQuick[l.id]||(dbAdvanced[l.id]||[]).length?'':'hidden'} onclick="dbClearFilters('${l.id}')">${dbGlyph('close')}</button><button class="db-counter-btn" onclick="dbMetric('${l.id}')">${dbGlyph('plus')} Contador</button><button onclick="dbAddRow('${l.id}')" class="primary db-row-add">${dbGlyph('plus')} Nova linha</button></div><div class="table-scroll db-scroll" tabindex="0" aria-label="Tabela de ${esc(l.name)}"><table class="db-table"><thead><tr><th class="db-index" aria-label="Marcar item"></th>${all.map(c=>{const active=sort?.col===c.id;return `<th class="db-type-${c.type==='longo'?'long':c.type==='nota'||c.type==='número'?'number':c.type==='checkbox'?'check':c.type==='data'?'date':c.type==='status'||c.type==='seleção'?'status':c.id==='name'?'name':'text'}" data-sort-col="${esc(c.id)}" aria-sort="${active?(sort.dir===1?'ascending':'descending'):'none'}"><div class="db-colhead"><button type="button" class="db-sort-btn" title="Ordenar por ${esc(c.name)}" onclick="dbSetSort('${l.id}','${c.id}')"><span>${esc(c.name)}</span><span class="db-sort-icon">${dbGlyph(active?(sort.dir===1?'asc':'desc'):'sort')}</span></button>${c.id==='name'?'':dbIconButton('more','Editar ou excluir coluna '+c.name,`addColumn('${l.id}','${c.id}')`)}</div></th>`}).join('')}<th class="db-row-end">${dbIconButton('plus','Adicionar coluna',`addColumn('${l.id}')`)}</th></tr></thead><tbody>${order.map(r=>dbRow(l,r,all,ids.has(r.id))).join('')}<tr class="db-empty-row" ${rows.length?'hidden':''}><td colspan="${all.length+2}">${l.items.length?'Nenhum registro corresponde aos filtros.':'Nenhum registro ainda. Adicione uma linha.'}</td></tr></tbody></table></div></div>`;
 }
+/* Advanced combination filters: in-memory preferences per list, no record mutation. */
+let dbAdvanced=Object.create(null);
+function dbAdvancedCols(l){return [...dbAllColumns(l),{id:'done',name:'Marcação',type:'checkbox'}]}
+function dbAdvancedValue(l,col,op){
+ const f=(dbAdvanced[l.id]||[]).find(f=>f.col===col&&f.op===op);
+ return f?(op==='eq'?JSON.stringify(f.value):String(f.value)):'';
+}
+function dbAdvancedOptions(l,c){
+ if(c.type==='checkbox')return [{value:true,label:'Marcados'},{value:false,label:'Não marcados'}];
+ const values=[...new Set([...(c.type==='status'||c.type==='seleção'?dbOptions(c):[]),...l.items.map(r=>String(dbValue(r,c.id)??'').trim()).filter(Boolean),...(dbAdvanced[l.id]||[]).filter(f=>f.col===c.id&&f.op==='eq'&&typeof f.value==='string'&&f.value).map(f=>f.value)])].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true,sensitivity:'base'}));
+ return [...values.map(value=>({value,label:value})),{value:'',label:'Sem valor'}]
+}
+function dbAdvancedFields(l){
+ return dbAdvancedCols(l).map(c=>{
+  const attr=op=>'data-db-col="'+esc(c.id)+'" data-db-op="'+op+'"';
+  const title=esc(c.name);
+  if(['número','nota','data'].includes(c.type)){
+   const isDate=c.type==='data',type=isDate?'date':'number',step=isDate?'':' step="any"';
+   return '<fieldset class="db-advanced-range"><legend>'+title+'</legend><label>De<input type="'+type+'"'+step+' '+attr('min')+' value="'+esc(dbAdvancedValue(l,c.id,'min'))+'" aria-label="'+title+' de"></label><label>Até<input type="'+type+'"'+step+' '+attr('max')+' value="'+esc(dbAdvancedValue(l,c.id,'max'))+'" aria-label="'+title+' até"></label></fieldset>';
+  }
+  if(c.type==='longo'||c.type==='link'){
+   return '<label>'+title+'<input type="text" '+attr('contains')+' value="'+esc(dbAdvancedValue(l,c.id,'contains'))+'" placeholder="Contém…"></label>';
+  }
+  const current=dbAdvancedValue(l,c.id,'eq');
+  return '<label>'+title+'<select '+attr('eq')+'><option value="">Todos</option>'+dbAdvancedOptions(l,c).map(o=>{const v=JSON.stringify(o.value);return '<option value="'+esc(v)+'" '+(current===v?'selected':'')+'>'+esc(o.label)+'</option>'}).join('')+'</select></label>';
+ }).join('');
+}
+function dbReadAdvanced(l,fields){
+ const cols=dbAdvancedCols(l),filters=[];
+ for(const input of fields){
+  const c=cols.find(c=>c.id===input.dataset.dbCol),op=input.dataset.dbOp,raw=String(input.value??'');
+  if(!c||!raw.trim())continue;
+  if(op==='eq'&&!['número','nota','data','longo','link'].includes(c.type)){
+   try{const v=JSON.parse(raw);if(c.type==='checkbox'?typeof v==='boolean':typeof v==='string')filters.push({col:c.id,op,value:v})}catch(e){}
+  }else if(op==='contains'&&['longo','link'].includes(c.type))filters.push({col:c.id,op,value:raw.trim()});
+  else if(op==='min'||op==='max'){
+   const number=['número','nota'].includes(c.type),date=c.type==='data';
+   if(number&&Number.isFinite(Number(raw)))filters.push({col:c.id,op,value:Number(raw)});
+   else if(date&&/^\d{4}-\d{2}-\d{2}$/.test(raw))filters.push({col:c.id,op,value:raw});
+  }
+ }
+ return filters;
+}
+function dbAdvancedError(filters){
+ for(const f of filters.filter(f=>f.op==='min')){const max=filters.find(g=>g.col===f.col&&g.op==='max');if(max&&f.value>max.value)return 'O limite inicial deve ser menor ou igual ao limite final.'}
+ return '';
+}
+function dbMatchAdvanced(r,filters,cols){
+ return filters.every(f=>{
+  const c=cols.find(c=>c.id===f.col);if(!c)return true;
+  const v=dbValue(r,f.col);
+  if(f.op==='eq')return typeof f.value==='boolean'?(v===true)===f.value:dbNormalize(v)===dbNormalize(f.value);
+  if(f.op==='contains')return dbNormalize(v).includes(dbNormalize(f.value));
+  if(v===''||v==null)return false;
+  const number=['número','nota'].includes(c.type),value=number?Number(v):String(v);
+  if(number&&!Number.isFinite(value))return false;
+  if(c.type==='data'&&!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  return f.op==='min'?value>=f.value:f.op==='max'?value<=f.value:true;
+ });
+}
+function dbAdvancedButton(l){
+ const count=(dbAdvanced[l.id]||[]).length;
+ return '<button type="button" class="db-advanced-button" aria-label="Filtros por coluna'+(count?', '+count+' ativos':'')+'" aria-pressed="'+(count>0)+'" onclick="dbOpenAdvanced(\''+esc(l.id)+'\')">'+dbGlyph('filter')+' Filtros'+(count?' ('+count+')':'')+'</button>';
+}
+function dbOpenAdvanced(id){
+ const l=dbGet(id);if(!l)return;
+ const d=document.getElementById('listEditor');
+ d.innerHTML='<div class="sectionhead"><h2>Filtrar '+esc(l.name)+'</h2><button type="button" class="life-icon" aria-label="Fechar" onclick="this.closest(\'dialog\').close()">'+dbGlyph('close')+'</button></div><form class="db-advanced-form"><div class="db-advanced-fields">'+dbAdvancedFields(l)+'</div><p class="db-advanced-error" role="alert" hidden></p><div class="line"><button type="button" onclick="dbClearAdvanced(\''+esc(id)+'\')">Limpar</button><button class="primary">Aplicar filtros</button></div></form>';
+ const form=d.querySelector('form');
+ form.onsubmit=e=>{
+  e.preventDefault();const filters=dbReadAdvanced(l,form.querySelectorAll('[data-db-col]')),error=dbAdvancedError(filters),msg=form.querySelector('.db-advanced-error');
+  if(error){msg.hidden=false;msg.textContent=error;return}
+  if(filters.length)dbAdvanced[id]=filters;else delete dbAdvanced[id];d.close();render();
+ };
+ if(!d.open)d.showModal();
+}
+function dbClearAdvanced(id){delete dbAdvanced[id];document.getElementById('listEditor').close();render()}
+function dbForgetAdvanced(id,col){if(!dbAdvanced[id])return;dbAdvanced[id]=dbAdvanced[id].filter(f=>f.col!==col);if(!dbAdvanced[id].length)delete dbAdvanced[id]}
+
 /* LIFE 2.0 — motion, finding, calendar moves, recurrence and finances */
 /* Responsive input: coalesce search work and suspend decorative animation during focus. */
 const lifeSearchJobs=new Map();
