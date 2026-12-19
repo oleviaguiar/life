@@ -319,7 +319,7 @@ function listsHarness(){
  {id:'author',name:'Autor',type:'texto'},{id:'status',name:'Status',type:'status',options:'Quero ler,Lendo,Lido'},{id:'rating',name:'Nota',type:'nota'},{id:'check',name:'Favorito',type:'checkbox'}],
  items:[{id:'a',name:'Meditações',done:false,cells:{author:'Marco Aurélio',status:'Lendo',rating:2.5,check:true}},{id:'b',name:'Peregrino',done:true,cells:{author:'Bunyan',status:'Lido',rating:'10'}},{id:'c',name:'Presença',done:false,cells:{author:'Lourenço',status:'Outro',rating:'2.25'}},{id:'d',name:'Sem nota',done:false,cells:{status:'',rating:''}}],metrics:[]}]};
  function allLists(){return s.lists} let saves=[];function save(x=true){saves.push(x)}function uid(){return 'new'}function esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
- `+script.slice(start,end),c);
+ `+script.slice(start,end)+script.slice(script.indexOf("/* Responsive input:"),script.indexOf("/* End responsive input */")),c);
  return expr=>JSON.parse(JSON.stringify(vm.runInContext(expr,c)));
 }
 test('busca em listas ignora acentos e caixa em todas as colunas e preserva os registros',()=>{
@@ -648,4 +648,54 @@ test('ícone de lixeira acessível está disponível no editor do calendário e 
  assert.match(editor,/type="button"/);assert.match(editor,/aria-label="Excluir atividade"/);assert.match(editor,/onclick="deleteTaskFromEditor\(this.dataset.taskId\)"/);
  assert.match(row,/onclick="del\('tasks',this.dataset.taskId\)"/);
  assert.match(script,/taskDeleteButton\(x.id,true\)/);assert.match(script,/taskDeleteButton\(t.id\)/);
+});
+
+function responsiveHarness(){
+ const jobs=new Map(),events=new Map();let id=0;
+ const document={hidden:false,activeElement:null,documentElement:{dataset:{}},addEventListener:(name,fn)=>events.set(name,fn)};
+ const c=vm.createContext({document,setTimeout(fn){jobs.set(++id,fn);return id},clearTimeout(i){jobs.delete(i)}});
+ vm.runInContext(script.slice(script.indexOf('/* Responsive input:'),script.indexOf('/* End responsive input */')),c);
+ return {run:x=>vm.runInContext(x,c),document,events,jobs,tick(){for(const [i,fn] of [...jobs]){jobs.delete(i);fn()}}};
+}
+test('plasma pausa durante edição de texto, retoma ao sair e não anima em aba oculta',()=>{
+ const h=responsiveHarness(),d=h.document;h.run('lifeInstallQuiet()');
+ assert.equal(d.documentElement.dataset.lifeQuiet,'false');
+ d.activeElement={tagName:'INPUT',type:'text'};h.events.get('focusin')({target:d.activeElement});
+ assert.equal(d.documentElement.dataset.lifeQuiet,'true');
+ d.activeElement={tagName:'TEXTAREA'};h.events.get('focusout')({relatedTarget:d.activeElement});
+ assert.equal(d.documentElement.dataset.lifeQuiet,'true');
+ d.activeElement={tagName:'INPUT',type:'checkbox'};h.events.get('focusout')({relatedTarget:d.activeElement});
+ assert.equal(d.documentElement.dataset.lifeQuiet,'false');
+ d.hidden=true;h.events.get('visibilitychange')();assert.equal(d.documentElement.dataset.lifeQuiet,'true');
+ d.hidden=false;h.events.get('visibilitychange')();assert.equal(d.documentElement.dataset.lifeQuiet,'false');
+ d.activeElement={tagName:'INPUT',type:'search'};h.run('lifeUpdateQuiet()');assert.equal(d.documentElement.dataset.lifeQuiet,'true');
+ d.activeElement=null;h.events.get('close')();assert.equal(d.documentElement.dataset.lifeQuiet,'false');
+ assert.match(html,/html\[data-life-quiet=true\] \.life-plasma i \{animation-play-state:paused\}/);
+ assert.doesNotMatch(html,/backdrop-filter\s*:/);
+ assert.equal((html.match(/animation-name:plasma-/g)||[]).length,2);
+});
+test('buscas agrupam digitação rápida em uma atualização e atalho de teclado aplica a última consulta',()=>{
+ const h=responsiveHarness();
+ h.run("let result=[];lifeScheduleSearch('finder',()=>result.push('m'));lifeScheduleSearch('finder',()=>result.push('me'));lifeScheduleSearch('finder',()=>result.push('med'));lifeScheduleSearch('money',()=>result.push('valor'))");
+ assert.equal(h.jobs.size,2);assert.equal(h.run('result.length'),0);
+ assert.equal(h.run("lifeFlushSearch('finder')"),true);assert.deepEqual([...h.run('result')],['med']);
+ h.tick();assert.deepEqual([...h.run('result')],['med','valor']);
+ h.run("lifeScheduleSearch('db:l',()=>result.push('antigo'));lifeCancelSearch('db:l')");h.tick();assert.equal(h.run('result.length'),2);
+ assert.match(script,/lifeFlushSearch\('finder'\);finder\.querySelector/);
+ assert.match(script,/lifeScheduleSearch\('money',refreshMoneyResults\)/);
+ assert.match(script,/lifeScheduleSearch\("db:"\+id,.*dbRefresh\(l,true\)/);
+ assert.match(script,/if\(searchOnly\)return;\s*const summary/);
+});
+test('observador de ícones processa somente elementos HTML recém-adicionados, não a página inteira',()=>{
+ const actions=script.slice(script.indexOf('const actionPaths='),script.indexOf('compactActions();new MutationObserver'));
+ let globalScans=0,localScans=0;
+ const ns='http://www.w3.org/1999/xhtml';
+ const button={nodeType:1,namespaceURI:ns,isConnected:true,parentElement:null,textContent:'Editar',title:'Editar projeto',attrs:{onclick:'editItem()'},getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=v},classList:{add(){}},matches(){return true},querySelectorAll(){localScans++;return []}};
+ const root={nodeType:1,namespaceURI:ns,isConnected:true,parentElement:null,matches(){return false},querySelectorAll(){localScans++;return [button]}};
+ button.parentElement=root;
+ const c=vm.createContext({document:{querySelectorAll(){globalScans++;return []}},root,button});
+ vm.runInContext(actions+";compactAddedActions([{target:root,addedNodes:[root,button,{nodeType:3},{nodeType:1,namespaceURI:'http://www.w3.org/2000/svg',isConnected:true}],removedNodes:[]}])",c);
+ assert.equal(globalScans,0);assert.equal(localScans,1);
+ assert.match(button.innerHTML,/<svg/);assert.equal(button.attrs.onclick,'editItem()');
+ assert.match(script,/new MutationObserver\(compactAddedActions\)/);
 });
