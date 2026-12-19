@@ -12,9 +12,9 @@ const clone = x => JSON.parse(JSON.stringify(x));
 const state = (name) => ({tasks:name ? [{id:'task-1',name,date:'2026-12-18'}]:[],projects:[],money:[],lists:[]});
 const entry = (name, updated_at='2026-12-18T10:00:00.000Z') => ({data:{state:state(name),theme:'dark'},updated_at});
 
-function harness({remote=null, initial={}, failed=false, confirmation=true, delayWrite=false}={}) {
+function harness({remote=null, initial={}, failed=false, confirmation=true, delayWrite=false,networkOffline=false,sessionId=null,readFailed=false}={}) {
   const map = new Map(Object.entries(initial));
-  let writes=0, downloads=0, offline=failed, release=null, nextDelay=delayWrite;
+  let writes=0, downloads=0, offline=failed, release=null, nextDelay=delayWrite,activeSession=sessionId,networkDown=networkOffline,failReads=readFailed;
   const node = () => {
     const children=new Map();
     return {style:{},textContent:'',hidden:false,open:false,setAttribute(){},removeAttribute(){},addEventListener(){},prepend(){},append(){},showModal(){this.open=true},close(){this.open=false},querySelector(selector){if(!children.has(selector))children.set(selector,node());return children.get(selector)}};
@@ -29,7 +29,7 @@ function harness({remote=null, initial={}, failed=false, confirmation=true, dela
       update(v){operation='update';payload=v;return this},
       single(){return this.maybeSingle()},
       async maybeSingle(){
-        if(operation==='read')return {data:remote?clone(remote):null,error:null};
+        if(operation==='read')return failReads?{error:{message:'Failed to fetch'}}:{data:remote?clone(remote):null,error:null};
         writes++;
         if(nextDelay){nextDelay=false;await new Promise(r=>release=r)}
         if(offline)return {error:{message:'offline'}};
@@ -41,11 +41,12 @@ function harness({remote=null, initial={}, failed=false, confirmation=true, dela
     };return builder;
   }
   // getSession stays unresolved so that each test explicitly controls startup.
-  const client={from:query,auth:{getSession:()=>new Promise(()=>{}),signOut:async()=>({error:null})}};
-  const context=vm.createContext({document,window:{supabase:{createClient:()=>client},addEventListener(){}},localStorage:memory,confirm:()=>confirmation,alert(){},render(){},applyTheme(){document.documentElement.dataset.theme=memory.getItem('life-theme')||'dark'},backup(){downloads++},location:{reload(){}}});
+  const client={from:query,auth:{getSession:()=>activeSession?Promise.resolve({data:{session:{user:{id:activeSession}}},error:null}):activeSession===null?new Promise(()=>{}):Promise.resolve({data:{session:null},error:null}),signOut:async()=>({error:null})}};
+  const navigator={get onLine(){return !networkDown}};
+  const context=vm.createContext({document,navigator,window:{supabase:{createClient:()=>client},addEventListener(){}},localStorage:memory,confirm:()=>confirmation,alert(){},render(){},applyTheme(){document.documentElement.dataset.theme=memory.getItem('life-theme')||'dark'},backup(){downloads++},location:{reload(){}}});
   vm.runInContext("let s={tasks:[],projects:[],money:[],lists:[]};const key='life-v1',themeKey='life-theme';"+cloud,context);
   const run=code=>vm.runInContext(code,context);
-  return {run,map,start:()=>run("startCloud({id:'test-user'})"),remote:()=>remote,writes:()=>writes,downloads:()=>downloads,setRemote:r=>{remote=r},setOffline:v=>{offline=v},release:()=>release?.(),edit:name=>run("s.tasks=[{id:'task-1',date:'2026-12-18',name:"+JSON.stringify(name)+"}];queueCloud()"),local:()=>JSON.parse(run('JSON.stringify(s)')),status:()=>run('status.textContent'),pending:()=>JSON.parse(memory.getItem('life-cloud-pending-test-user')||'null')};
+  return {run,map,start:()=>{activeSession='test-user';return run("startCloud({id:'test-user'})")},remote:()=>remote,writes:()=>writes,downloads:()=>downloads,setRemote:r=>{remote=r},setOffline:v=>{offline=v},setNetwork:v=>{networkDown=v},setSession:v=>{activeSession=v},setReadFailed:v=>{failReads=v},release:()=>release?.(),edit:name=>run("s.tasks=[{id:'task-1',date:'2026-12-18',name:"+JSON.stringify(name)+"}];queueCloud()"),local:()=>JSON.parse(run('JSON.stringify(s)')),status:()=>run('status.textContent'),pending:()=>JSON.parse(memory.getItem('life-cloud-pending-test-user')||'null')};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -89,7 +90,7 @@ test('mudança remota durante sessão não sobrescreve a nuvem',async()=>{
 test('falha de rede guarda pendência e permite nova tentativa',async()=>{
  const h=harness({remote:entry('original'),failed:true});await h.start();h.edit('sem rede');await tick();
  assert.equal(h.pending().state.tasks[0].name,'sem rede');assert.match(h.status(),/Não sincronizado/);
- h.setOffline(false);await h.run('flush()');assert.equal(h.remote().data.state.tasks[0].name,'sem rede');assert.equal(h.pending(),null);
+ h.setOffline(false);await h.run('lifeReconnect()');assert.equal(h.remote().data.state.tasks[0].name,'sem rede');assert.equal(h.pending(),null);
 });
 test('edição durante envio preserva e envia a versão mais recente',async()=>{
  const h=harness({remote:entry('original'),delayWrite:true});await h.start();
@@ -615,7 +616,7 @@ test('renderização usa altura proporcional e título com intervalo, sem mudar 
  assert.match(h,/top:37.5%;height:8.333333333333332%/);
  assert.match(h,/09:00 – 11:00 · Mixagem/);
  assert.match(h,/timeline-tiny/);
- assert.match(script,/scheduleFields\(x.date,x.time,x.endTime\)/);
+ assert.match(script,/scheduleFields\(x.date,x.time,x.endTime(?:,.*?)?\)/);
  assert.match(script,/name="endTime"/);
  assert.match(script,/if\(addTask\(e\)\)modal.close/);
  assert.match(script,/function calendarEvents\(d,a=dayTasks\(d\)\).*?t.time\|\|''/);
@@ -848,4 +849,107 @@ test('leitura de filtros interpreta tipos, vazios e rejeita valores inválidos',
  {dataset:{dbCol:'unknown',dbOp:'eq'},value:'"X"'},
  {dataset:{dbCol:'author',dbOp:'eq'},value:'""'}
  ])`),[{col:'status',op:'eq',value:'Lido'},{col:'check',op:'eq',value:false},{col:'rating',op:'min',value:0},{col:'author',op:'eq',value:''}]);
+});
+
+function boardHarness(){
+ const a=script.indexOf('const lifeDefaultStages='),b=script.indexOf('let projectStatusFilter=',a);
+ const c=vm.createContext({});
+ vm.runInContext(script.slice(a,b),c);
+ return code=>JSON.parse(JSON.stringify(vm.runInContext(code,c)));
+}
+test('kanban: projetos antigos recebem colunas virtuais e atividades não são duplicadas',()=>{
+ const run=boardHarness();
+ assert.deepEqual(run("lifeBoardColumns({}).map(c=>c.id)"),['todo','doing','done']);
+ assert.equal(run("lifeTaskLane({}, {done:true,kanbanColumn:'doing'})"),'done');
+ assert.equal(run("lifeTaskLane({}, {done:false,kanbanColumn:'unknown'})"),'todo');
+ assert.equal(run("lifeTaskLane({}, {done:false,kanbanColumn:'doing'})"),'doing');
+});
+test('kanban: mover etapa altera o mesmo objeto e conclusão; preserva data, prazo e histórico de coluna',()=>{
+ const run=boardHarness();
+ const result=run(`let state={projects:[{id:'p'}],tasks:[{id:'t',project:'p',date:'2026-12-20',time:'10:00',endTime:'11:00',done:false}]};
+ lifeMoveTaskColumn(state,'p','t','doing');lifeMoveTaskColumn(state,'p','t','done');state`);
+ assert.deepEqual(result.tasks,[{id:'t',project:'p',date:'2026-12-20',time:'10:00',endTime:'11:00',done:true,kanbanColumn:'doing'}]);
+ assert.equal(run("state.tasks[0].done=false;lifeTaskLane(state.projects[0],state.tasks[0])"),'doing');
+ assert.equal(run("lifeMoveTaskColumn(state,'wrong','t','done')"),false);
+ assert.equal(run("lifeMoveTaskColumn(state,'p','t','unknown')"),false);
+});
+test('kanban: excluir coluna move etapas pendentes sem apagar nenhuma ou desmarcar concluídas',()=>{
+ const run=boardHarness();
+ const result=run(`let state={projects:[{id:'p',kanbanColumns:[{id:'todo',name:'Planejar'},{id:'custom',name:'Revisar'},{id:'done',name:'Feito'}]}],tasks:[{id:'t',project:'p',kanbanColumn:'custom',done:false},{id:'u',project:'p',kanbanColumn:'custom',done:true},{id:'v',project:'other',kanbanColumn:'custom'}]};
+ lifeDeleteColumn(state,'p','custom');state`);
+ assert.equal(result.tasks.length,3);assert.equal(result.tasks[0].kanbanColumn,'todo');assert.equal(result.tasks[1].done,true);assert.equal(result.tasks[2].kanbanColumn,'custom');
+ assert.equal(run("lifeDeleteColumn(state,'p','done')"),false);
+ assert.deepEqual(run("lifeBoardColumns(state.projects[0]).map(c=>c.name)"),['Planejar','Feito']);
+});
+test('kanban: status geral independente das etapas; arrastar projeto não conclui atividades',()=>{
+ const run=boardHarness();
+ const result=run(`let state={projects:[{id:'p'}],tasks:[{id:'t',project:'p',done:false}]};lifeMoveProjectColumn(state,'p','done');state`);
+ assert.equal(result.projects[0].kanbanStatus,'done');assert.equal(result.tasks[0].done,false);
+ assert.equal(run("lifeProjectLane(state,state.projects[0])"),'done');
+});
+test('kanban: colunas inválidas, duplicadas e cores perigosas são filtradas',()=>{
+ const run=boardHarness();
+ assert.deepEqual(run(`lifeBoardColumns({kanbanColumns:[{id:'custom',name:'Revisar',color:'url(javascript:alert(1))'},{id:'custom',name:'Duplicada'},{id:'bad" id',name:'Inválida'}]}).map(c=>[c.id,c.color])`),[['todo','#8ca5dc'],['custom','#8ca5dc'],['done','#83b6a4']]);
+});
+test('offline: primeiro acesso online guarda snapshot confirmado vinculado à conta',async()=>{
+ const h=harness({remote:entry('original')});await h.start();
+ const cache=JSON.parse(h.map.get('life-offline-base-test-user'));
+ assert.equal(cache.owner,'test-user');assert.equal(cache.state.tasks[0].name,'original');assert.equal(cache.stamp,h.remote().updated_at);
+ assert.equal(h.map.get('life-offline-owner'),'test-user');
+});
+test('offline: recarregar sem rede usa a cópia confirmada e preserva alterações locais',async()=>{
+ const h=harness({remote:entry('original')});await h.start();
+ const offline=harness({remote:h.remote(),initial:Object.fromEntries(h.map),networkOffline:true});
+ assert.equal(offline.run('ready'),true);assert.equal(offline.run('lifeOfflineMode'),true);
+ offline.edit('nova etapa offline');assert.equal(offline.writes(),0);assert.equal(offline.pending().state.tasks[0].name,'nova etapa offline');
+ const reload=harness({initial:Object.fromEntries(offline.map),networkOffline:true});
+ assert.equal(reload.local().tasks[0].name,'nova etapa offline');assert.equal(reload.run('revision'),1);assert.equal(reload.writes(),0);
+});
+test('offline: sem conta previamente confirmada ou com outro dono, não exibe dados',()=>{
+ const storage={'life-owner':'other-user','life-offline-owner':'test-user','life-offline-base-test-user':JSON.stringify({owner:'test-user',stamp:'2026-12-18T10:00:00.000Z',state:state('privado'),theme:'dark'})};
+ const h=harness({initial:storage,networkOffline:true});assert.equal(h.run('ready'),false);assert.equal(h.local().tasks.length,0);
+ storage['life-owner']='test-user';const other=harness({initial:storage,networkOffline:true});
+ assert.equal(other.run("lifeResumeOffline('other-user')"),false);
+});
+test('offline: volta da rede relê versão remota e envia alteração somente se base coincide',async()=>{
+ const h=harness({remote:entry('original')});await h.start();
+ h.setNetwork(true);h.edit('sem internet');assert.equal(h.writes(),0);h.setNetwork(false);
+ await h.run('lifeReconnect()');
+ assert.equal(h.remote().data.state.tasks[0].name,'sem internet');assert.equal(h.pending(),null);assert.equal(h.run('lifeOfflineMode'),false);
+});
+test('offline: versão divergente em outro dispositivo mantém duas cópias e bloqueia envio',async()=>{
+ const h=harness({remote:entry('original')});await h.start();
+ h.setNetwork(true);h.edit('meu PC');h.setRemote(entry('meu iPad','2026-12-18T12:00:00.000Z'));h.setNetwork(false);
+ await h.run('lifeReconnect()');
+ assert.equal(h.writes(),0);assert.equal(h.local().tasks[0].name,'meu PC');assert.equal(h.remote().data.state.tasks[0].name,'meu iPad');assert.equal(h.pending().state.tasks[0].name,'meu PC');assert.equal(h.run('conflict'),true);
+});
+test('offline: reconectar com outra conta bloqueia a interface e preserva pendências antigas',async()=>{
+ const h=harness({remote:entry('original')});await h.start();h.setNetwork(true);h.edit('privado');h.setNetwork(false);h.setSession('outra-conta');
+ await h.run('lifeReconnect()');
+ assert.equal(h.run('ready'),false);assert.equal(h.local().tasks.length,0);assert.equal(h.pending().state.tasks[0].name,'privado');assert.equal(h.writes(),0);assert.ok(!h.map.has('life-offline-owner'));
+});
+test('offline: SDK ausente ou falha de rede não precisa abrir a base quando não há cache confirmado',()=>{
+ const h=harness({networkOffline:true});assert.equal(h.run('ready'),false);assert.match(h.status(),/Conecte-se/);
+});
+test('offline: leitura remota falha enquanto cache local existe, sem perder pendência',async()=>{
+ const h=harness({remote:entry('original')});await h.start();h.setNetwork(true);h.edit('pendente');h.setNetwork(false);h.setReadFailed(true);
+ await h.run('lifeReconnect()');assert.equal(h.run('lifeOfflineMode'),true);assert.equal(h.pending().state.tasks[0].name,'pendente');assert.equal(h.writes(),0);
+});
+test('service worker: cache somente shell e SDK, nunca requisições de API ou autenticação',async()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
+ const events={},stored=new Map(),calls=[];let fail=false;
+ const cache={put:async(k,v)=>stored.set(k,v),match:async k=>stored.get(k)};
+ const scope='https://oleviaguiar.github.io/life/';
+ const context=vm.createContext({URL,Request,Response,AbortController,setTimeout,clearTimeout,
+  self:{registration:{scope},addEventListener:(type,cb)=>events[type]=cb,skipWaiting:async()=>{},clients:{claim:async()=>{}}},
+  caches:{open:async()=>cache,keys:async()=>['other-app','life-shell-old'],delete:async k=>calls.push(['delete',k])},
+  fetch:async r=>{calls.push(['fetch',r.url||r]);if(fail)throw Error('offline');return new Response('<html>LIFE</html>',{headers:{'content-type':'text/html'}})}
+ });
+ vm.runInContext(source,context);let task;events.install({waitUntil:p=>task=p});await task;
+ assert.ok(stored.has(scope+'index.html'));
+ let pending;function request(req){pending=null;events.fetch({request:req,respondWith:p=>pending=p});return pending}
+ assert.equal(request({method:'POST',url:'https://mkqmleuxvohqsvxqbofl.supabase.co/auth/v1/token',mode:'cors'}),null);
+ assert.equal(request({method:'GET',url:'https://mkqmleuxvohqsvxqbofl.supabase.co/rest/v1/life_data',mode:'cors'}),null);
+ fail=true;const offline=await request({method:'GET',url:scope,mode:'navigate'});assert.match(await offline.text(),/LIFE/);
+ events.activate({waitUntil:p=>task=p});await task;assert.deepEqual(calls.filter(c=>c[0]==='delete'),[['delete','life-shell-old']]);
 });
