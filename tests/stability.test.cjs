@@ -618,7 +618,7 @@ test('renderização usa altura proporcional e título com intervalo, sem mudar 
  assert.match(script,/scheduleFields\(x.date,x.time,x.endTime\)/);
  assert.match(script,/name="endTime"/);
  assert.match(script,/if\(addTask\(e\)\)modal.close/);
- assert.match(script,/function calendarEvents\(d\).*?t.time\|\|''/);
+ assert.match(script,/function calendarEvents\(d,a=dayTasks\(d\)\).*?t.time\|\|''/);
 });
 
 test('exclusão pelo editor atua só na atividade escolhida, salva e fecha janela após confirmar',()=>{
@@ -698,4 +698,101 @@ test('observador de ícones processa somente elementos HTML recém-adicionados, 
  assert.equal(globalScans,0);assert.equal(localScans,1);
  assert.match(button.innerHTML,/<svg/);assert.equal(button.attrs.onclick,'editItem()');
  assert.match(script,/new MutationObserver\(compactAddedActions\)/);
+});
+
+function mobileHarness(){
+ const start=script.indexOf('/* LIFE 3.0 — responsive navigation'),end=script.indexOf("\nif(lifeIsPhone())calendarMode='month'",start);
+ const calls=[],nodes=new Map(),form={elements:{name:{focus(){calls.push('focus')}}}};
+ const node=id=>({id,dataset:{},open:false,innerHTML:'',title:'',attrs:{},setAttribute(k,v){this.attrs[k]=v},showModal(){this.open=true},close(){this.open=false},querySelector(sel){return sel==='form'?form:null}});
+ const document={getElementById(id){if(!nodes.has(id))nodes.set(id,node(id));return nodes.get(id)},querySelector(){return null},querySelectorAll(){return []}};
+ const window={scrollTo(){calls.push('scroll')}};
+ const c=vm.createContext({document,window,calls,form,matchMedia:()=>({matches:true}),requestAnimationFrame:fn=>fn()});
+ vm.runInContext(`let page=0,projectFocus='',activeList=null,reminderFilter='pending',calendarFocus='2026-12-19',calendarMode='month',s={tasks:[{id:'a',name:'Tarefa <teste>'}],money:[]};
+ const weekDayNames=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+ const taskColor=t=>t.color||'#899dde',lifeGlyph=()=>'<svg></svg>';
+ function go(n){page=n;calls.push('go:'+n)}
+ function render(){calls.push('render')}
+ function tasks(items){return items.map(t=>'<p>'+esc(t.name)+'</p>').join('')}
+ function dayTasks(d){return [{id:d,name:'Tarefa do dia '+d}]}
+ function categoryField(){return '<select name="category"></select>'}
+ function moneyColorField(){return '<input name="color">'}
+ function lifeMoneyDateDefault(){return '2026-12-19'}
+ function updateMoneyColor(){calls.push('color')}
+ let validMoney=true;function storeMoney(){calls.push('storeMoney');return validMoney}
+ function save(){calls.push('save')}
+ function lifeQuickActivity(){calls.push('activity')}
+ function openProjectCreator(){calls.push('project')}
+ function dbGet(id){return id==='l'?{}:null}
+ function dbAddRow(id){calls.push('row:'+id)}
+ function editList(){calls.push('list')}
+ function editItem(k,id){calls.push('edit:'+id)}
+ let deleteConfirmed=false;function del(k,id){calls.push('del:'+id);return deleteConfirmed}
+ `+script.slice(start,end),c);
+ return {run:expr=>vm.runInContext(expr,c),calls,nodes,document,form};
+}
+test('mobile mantém cinco destinos, destaca Início em Hoje e conserva Listas em Mais',()=>{
+ const h=mobileHarness(),m=h.run('lifeMobileNavMarkup(1)');
+ assert.equal((m.match(/<button /g)||[]).length,5);
+ assert.match(m,/class="active" aria-current="page" onclick="lifeMobileGo\(0\)"/);
+ assert.match(m,/lifeOpenMobileMore\(\)/);
+ h.run('lifeMobileGo(1,true)');assert.equal(h.run('page'),1);assert.equal(h.run('reminderFilter'),'today');
+ h.run('lifeOpenMobileMore()');assert.match(h.nodes.get('lifeMobileMore').innerHTML,/Listas/);
+ h.run('lifeMobileGo(5)');assert.equal(h.run('page'),5);assert.equal(h.nodes.get('lifeMobileMore').open,false);
+ assert.match(html,/html\[data-life-auth=locked\] \.life-mobile-nav,html\[data-life-auth=locked\] \.life-mobile-fab\{display:none!important\}/);
+});
+test('ação rápida é contextual: atividade, projeto, lançamento, lista ou linha',()=>{
+ const h=mobileHarness();
+ h.run('page=0;lifeMobileQuick();page=3;lifeMobileQuick();projectFocus="p";lifeMobileQuick();page=5;lifeMobileQuick();activeList="l";lifeMobileQuick()');
+ assert.deepEqual(h.calls,['activity','project','activity','list','row:l']);
+ assert.equal(h.run('lifeMobileQuickLabel(4)'), 'Registrar lançamento');
+ assert.equal(h.run('lifeMobileQuickLabel(3,true)'), 'Nova atividade');
+ h.run('page=4;lifeMobileQuick()');assert.equal(h.nodes.get('editor').open,true);
+ assert.match(h.nodes.get('editor').innerHTML,/Novo lançamento/);assert.match(h.nodes.get('editor').innerHTML,/name="value"[^>]*inputmode="decimal"/);
+ h.run('validMoney=false');h.form.onsubmit({preventDefault(){}});
+ assert.equal(h.nodes.get('editor').open,true);assert.equal(h.calls.includes('save'),false);
+ h.run('validMoney=true');h.form.onsubmit({preventDefault(){}});
+ assert.equal(h.nodes.get('editor').open,false);assert.equal(h.calls.at(-1),'save');
+});
+test('mês compacto limita marcadores, informa contagem, mantém a data e lista as atividades escolhidas',()=>{
+ const h=mobileHarness();
+ const markup=h.run("lifeMobileMonthButton('2026-12-19',19,[{color:'#123456'},{color:'#abcdef'},{color:'#ccc'},{color:'#ddd'},{color:'#eee'}],true)");
+ assert.match(markup,/5 atividades/);assert.match(markup,/aria-pressed="true"/);
+ assert.equal((markup.match(/--day-dot:/g)||[]).length,3);
+ assert.match(markup,/life-mobile-more-dot/);assert.match(markup,/lifeSelectMonthDay\('2026-12-19'\)/);
+ h.run("lifeSelectMonthDay('2026-12-20')");
+ assert.equal(h.run('calendarFocus'),'2026-12-20');assert.equal(h.calls.at(-1),'render');
+ assert.match(h.run('lifeMobileMonthDetails()'),/Tarefa do dia 2026-12-20/);
+ assert.match(h.run('lifeMobileMonthDetails()'),/openCalendarTask\('2026-12-20'\)/);
+ assert.match(script,/calendarMonth\(\)\+lifeMobileMonthDetails\(\)/);
+ assert.match(html,/\.calendar-month>\.month-cell>\.date-number,\.calendar-month>\.month-cell>\.compact-event,\.calendar-month>\.month-cell>\.more-events\{display:none\}/);
+});
+test('seleção de semana tem sete dias e mantém acesso aos eventos com duração',()=>{
+ const h=mobileHarness(),markup=h.run("lifeMobileWeekStrip(['2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19','2026-12-20'])");
+ assert.equal((markup.match(/data-week-day=/g)||[]).length,7);
+ assert.match(markup,/data-week-day="2026-12-19" aria-pressed="true"/);
+ assert.match(script,/data-timeline-day="\$\{d\}"/);assert.match(script,/timeline\.scrollTo\(\{left:Math\.max\(0,left\),behavior:'smooth'\}\)/);
+});
+test('gestos horizontais abrem ações, mas não apagam automaticamente nem confundem rolagem',()=>{
+ const h=mobileHarness();
+ assert.equal(h.run('lifeMobileSwipeDirection(-90,5)'),'left');
+ assert.equal(h.run('lifeMobileSwipeDirection(90,5)'),'right');
+ assert.equal(h.run('lifeMobileSwipeDirection(20,90)'),null);
+ assert.equal(h.run('lifeMobileSwipeDirection(-40,2)'),null);
+ h.run("lifeMobileTaskActions('a')");assert.equal(h.nodes.get('lifeMobileActions').open,true);assert.match(h.nodes.get('lifeMobileActions').innerHTML,/Tarefa &lt;teste&gt;/);
+ assert.equal(h.calls.length,0);
+ h.run("lifeMobileTaskChoice('delete')");assert.equal(h.nodes.get('lifeMobileActions').open,true);
+ h.run("deleteConfirmed=true;lifeMobileTaskChoice('delete')");assert.equal(h.nodes.get('lifeMobileActions').open,false);
+ h.run("lifeMobileTaskActions('a');lifeMobileTaskChoice('edit')");assert.equal(h.calls.at(-1),'edit:a');
+});
+test('regras de tela preservam desktop e habilitam iPad, safe areas, teclado, coluna fixa e painel inferior',()=>{
+ assert.match(html,/viewport-fit=cover/);assert.match(html,/apple-mobile-web-app-capable" content="yes"/);
+ assert.match(html,/\.life-phone-only,\.life-mobile-nav,\.life-mobile-fab,\.life-mobile-month-button,\.life-mobile-month-details,\.life-mobile-week-strip\{display:none\}/);
+ assert.match(html,/@media \(min-width:601px\) and \(max-width:1366px\) and \(min-height:481px\) and \(pointer:coarse\)/);
+ assert.match(html,/@media \(max-width:600px\), \(max-width:960px\) and \(max-height:480px\) and \(pointer:coarse\)/);
+ assert.match(html,/env\(safe-area-inset-bottom\)/);
+ assert.match(html,/\.db-table th\.db-type-name,\.db-table td\.db-type-name\{position:sticky;left:40px/);
+ assert.match(html,/dialog\[open\]:not\(\.life-auth-gate\)\{position:fixed;inset:auto 0 var\(--life-visual-bottom\) 0/);
+ assert.match(html,/html\[data-life-keyboard=true\] \.life-mobile-nav,html\[data-life-keyboard=true\] \.life-mobile-fab\{display:none\}/);
+ assert.match(html,/\.life-finance-transactions \.life-money-form\{display:none\}/);
+ assert.match(html,/\.project-card-steps\{display:none\}/);
 });
