@@ -444,6 +444,16 @@ test('filtros financeiros podem combinar texto, tipo e categoria sem modificar a
  assert.deepEqual(run("lifeFilterMoney(s.money,{order:'oldest'}).map(x=>x.id)"),['a','b','c']);
  assert.deepEqual(run('s.money'),before);
 });
+test('lançamentos mais recentes: último registro do mesmo dia primeiro, mantendo datas e dados originais',()=>{
+ const run=life20Harness();
+ run("s.money=[{id:'first',date:'2026-12-26',type:'Despesa',category:'Casa',value:50},{id:'past',date:'2026-12-25',type:'Despesa',category:'Casa',value:50},{id:'second',date:'2026-12-26',type:'Despesa',category:'Casa',value:50},{id:'income',date:'2026-12-26',type:'Receita',category:'Casa',value:50},{id:'last',date:'2026-12-26',type:'Despesa',category:'Casa',value:50}]");
+ const before=run('s.money');
+ assert.deepEqual(run("lifeFilterMoney(s.money,{order:'recent'}).map(x=>x.id)"),['last','income','second','first','past']);
+ assert.deepEqual(run("lifeFilterMoney(s.money,{order:'recent',type:'Despesa',category:'casa'}).map(x=>x.id)"),['last','second','first','past']);
+ assert.deepEqual(run("lifeFilterMoney(s.money,{order:'oldest'}).map(x=>x.id)"),['past','first','second','income','last']);
+ assert.deepEqual(run("lifeFilterMoney(s.money,{order:'largest'}).map(x=>x.id)"),['last','income','second','first','past']);
+ assert.deepEqual(run('s.money'),before);
+});
 test('recorrência mensal, semanal, anual, pausa e data final possuem datas corretas',()=>{
  const run=life20Harness();
  assert.deepEqual(run("lifeRuleOccurrences(s.moneyRules[0],'2027-02')"),['2027-02-28']);
