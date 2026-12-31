@@ -1062,7 +1062,7 @@ test('áreas antigas permanecem nos dados sem aparecer nos formulários ou filtr
  assert.match(script,/if\(l\)Object.assign\(l,a\)/);
  assert.match(script,/function categoryField\(/);
  const create=script.slice(script.indexOf('function taskForm('),script.indexOf('function addTask('));
- const c=vm.createContext({s:{projects:[]},today:()=> '2026-12-31',scheduleFields:()=> '<input name="date">',picker:()=> '<input name="color">'});
+ const c=vm.createContext({s:{projects:[]},today:()=> '2026-12-31',scheduleFields:()=> '<input name="date">',lifeActivityPicker:()=> '<input name="color">'});
  vm.runInContext(create,c);
  const form=vm.runInContext('taskForm()',c);
  assert.doesNotMatch(form,/name="category"/);assert.match(form,/name="project"/);
@@ -1104,4 +1104,25 @@ test('calendário desktop ajusta as 24 horas à tela e permite ampliar quando ne
  assert.match(html,/\.life-calendar-fit \.timeline-body\{flex:1 1 0;min-height:0;height:auto\}/);
  assert.match(html,/\.life-calendar-fit \.timeline-scroll\{overflow-x:auto;overflow-y:hidden\}/);
  assert.match(html,/grid-template-rows:26px repeat\(var\(--month-weeks\),minmax\(0,1fr\)\)/);
+});
+
+test('atividades apresentam sete tipos com cores fixas e azul sem tipo por padrão',()=>{
+ const f=script.slice(script.indexOf('const lifeActivityTypes='),script.indexOf('function editItem('));
+ const c=vm.createContext({validColor:(v,f)=>/^#[0-9a-f]{6}$/i.test(v)?v:f,esc:x=>String(x)});
+ vm.runInContext(f,c);
+ const run=x=>vm.runInContext(x,c);
+ assert.deepEqual(JSON.parse(run('JSON.stringify(lifeActivityTypes)')),[
+ ['#50b991','Igreja'],['#d8bf56','Trabalho e esforço (AL)'],['#db83ad','Vida devocional'],['#e5a255','Faculdade e estudo'],['#e16b70','Produção musical'],['#538af0','Sem tipo'],['#8fc7ec','Lazer']]);
+ const markup=run('lifeActivityPicker()');
+ assert.equal((markup.match(/type="radio"/g)||[]).length,7);
+ assert.equal((markup.match(/ checked /g)||[]).length,1);
+ assert.match(markup,/value="#538af0" checked aria-label="Sem tipo"/);
+ assert.match(run("lifeActivityPicker('#db83ad')"),/value="#db83ad" checked aria-label="Vida devocional"/);
+ const legacy=run("lifeActivityPicker('#11aa33')");
+ assert.match(legacy,/value="#11aa33" checked aria-label="Cor atual"/);
+ assert.equal((legacy.match(/type="radio"/g)||[]).length,8);
+ assert.match(script,/\$\{project\?picker\(projectColor\(x\)\):lifeActivityPicker\(taskColor\(x\)\)\}/);
+ assert.match(script,/function taskForm\(.*?\$\{lifeActivityPicker\(\)\}/);
+ assert.match(script,/const names=\['Visão geral','Atividades','Calendário'/);
+ assert.doesNotMatch(script,/Lembretes|Ver lembretes|Novo lembrete/);
 });
