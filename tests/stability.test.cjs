@@ -963,3 +963,93 @@ test('service worker: cache somente shell e SDK, nunca requisições de API ou a
  fail=true;const offline=await request({method:'GET',url:scope,mode:'navigate'});assert.match(await offline.text(),/LIFE/);
  events.activate({waitUntil:p=>task=p});await task;assert.deepEqual(calls.filter(c=>c[0]==='delete'),[['delete','life-shell-old']]);
 });
+
+const prioritySource=script.slice(script.indexOf('// LIFE 4.1 — priorities'),script.indexOf('// LIFE 4.0 — workflow stages'));
+function priorityHarness(initial={}){
+ const fields=[{value:''},{value:''},{value:''}], form={querySelectorAll:()=>fields},editor={open:false,innerHTML:'',querySelector:()=>form,showModal(){this.open=true},close(){this.open=false}};
+ const c=vm.createContext({initial,document:{getElementById:()=>editor},esc:v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])),projectBadge:()=>'',fields,form});
+ vm.runInContext("let s={projects:['a','b','c','d','e'].map(id=>({id,name:'Projeto '+id})),tasks:[],...initial},saves=0;function save(){saves++}function lifeToast(){}"+prioritySource,c);
+ return {run:code=>JSON.parse(JSON.stringify(vm.runInContext(code,c))),editor,fields,form};
+}
+test('prioridades: projetos existentes começam sem prioridade e a ordenação não altera os dados',()=>{
+ const {run}=priorityHarness();
+ assert.deepEqual(run('lifePriorityIds(s)'),[]);
+ assert.deepEqual(run('lifeSortPriorities(s.projects).map(p=>p.id)'),['a','b','c','d','e']);
+ assert.equal(run('lifeSetProjectPriority(s,"d",1)'),true);
+ assert.equal(run('lifeSetProjectPriority(s,"b",2)'),true);
+ assert.equal(run('lifeSetProjectPriority(s,"e",1)'),true);
+ assert.deepEqual(run('lifePriorityIds(s)'),['e','d','b']);
+ assert.deepEqual(run('lifeSortPriorities(s.projects).map(p=>p.id)'),['e','d','b','a','c']);
+ assert.deepEqual(run('s.projects.map(p=>p.id)'),['a','b','c','d','e']);
+});
+test('prioridades: troca de posição, remoção e substituição mantêm no máximo três projetos',()=>{
+ const {run}=priorityHarness({projectPriorityIds:['a','b','c']});
+ assert.equal(run('lifeSetProjectPriority(s,"c",1)'),true);
+ assert.deepEqual(run('lifePriorityIds(s)'),['c','a','b']);
+ assert.equal(run('lifeSetProjectPriority(s,"d",2)'),true);
+ assert.deepEqual(run('lifePriorityIds(s)'),['c','d','b']);
+ assert.equal(run('s.projects.length'),5);
+ assert.equal(run('lifeSetProjectPriority(s,"c",0)'),true);
+ assert.deepEqual(run('lifePriorityIds(s)'),['d','b']);
+ assert.equal(run('lifeSetProjectPriority(s,"c",4)'),false);
+ assert.equal(run('lifeSetProjectPriority(s,"invalid",1)'),false);
+ assert.equal(run('lifeSetProjectPriority(s,"d",1)'),false);
+});
+test('prioridades: dados antigos ou inválidos não causam duplicação nem exibem projetos excluídos',()=>{
+ const {run}=priorityHarness({projectPriorityIds:['deleted','b','b',{},'a','e','c']});
+ assert.deepEqual(run('lifePriorityIds(s)'),['b','a','e']);
+ assert.deepEqual(run('lifeSortPriorities(s.projects.filter(p=>p.id!=="b")).map(p=>p.id)'),['a','e','c','d']);
+ assert.equal(run('lifeSetPriorityIds(s,["a","a","d","e","c"])'),true);
+ assert.deepEqual(run('lifePriorityIds(s)'),['a','d','e']);
+ assert.deepEqual(run('s.projectPriorityIds'),['a','d','e']);
+});
+test('prioridades: gerenciador com três seletores troca posições e só aplica ao salvar',()=>{
+ const {run,editor,fields,form}=priorityHarness({projectPriorityIds:['a','b','c']});
+ run('lifeOpenPriorities();true');
+ assert.equal(editor.open,true);assert.deepEqual(fields.map(f=>f.value),['a','b','c']);
+ fields[0].value='c';fields[0].onchange();
+ assert.deepEqual(fields.map(f=>f.value),['c','b','a']);
+ assert.deepEqual(run('lifePriorityIds(s)'),['a','b','c']);
+ fields[1].value='';fields[1].onchange();
+ form.onsubmit({preventDefault(){}});
+ assert.equal(editor.open,false);assert.deepEqual(run('lifePriorityIds(s)'),['c','a']);assert.equal(run('saves'),1);
+});
+test('prioridades: alfinete individual informa a substituição quando vagas estão ocupadas',()=>{
+ const {run,editor,form}=priorityHarness({projectPriorityIds:['a','b','c']});
+ run('lifeOpenPriority("d");true');
+ assert.match(editor.innerHTML,/Substituir Projeto b/);assert.match(editor.innerHTML,/Nenhum projeto será excluído/);
+ form.onsubmit({preventDefault(){},target:{elements:{rank:{value:'2'}}}});
+ assert.deepEqual(run('lifePriorityIds(s)'),['a','d','c']);assert.equal(run('saves'),1);
+ assert.match(run('lifePriorityButton(s.projects[3])'),/is-priority/);
+ assert.match(run('lifePriorityBadge(s.projects[3])'),/2ª prioridade/);
+ assert.equal(run('lifePriorityBadge(s.projects[1])'),'');
+});
+test('prioridades: acesso rápido Kanban respeita filtros e a ordem sem modificar a coluna',()=>{
+ const {run}=priorityHarness({projectPriorityIds:['e','d','b']});
+ const strip=run('lifePriorityBoardStrip(s.projects.filter(p=>p.id!=="d"))');
+ assert.ok(strip.indexOf('Projeto e')<strip.indexOf('Projeto b'));
+ assert.doesNotMatch(strip,/Projeto d/);
+ assert.match(strip,/1ª prioridade/);assert.match(strip,/3ª prioridade/);
+ assert.match(script,/function projects\(items=s.projects.filter\(belongs\)\)\{\s*return lifeSortPriorities\(items\)/);
+ assert.match(script,/function dashboardProjects\(\)\{\s*const projects=lifeSortPriorities/);
+ assert.match(script,/entries=detail\?s.tasks.filter\(t=>t.project===p.id\):lifeSortPriorities/);
+});
+test('prioridades: exclusão de projeto remove referência sem alterar as outras prioridades',()=>{
+ const a=script.indexOf('function taskDeleteButton('),b=script.indexOf('function taskForm(',a);
+ const c=vm.createContext({confirm:()=>true});
+ vm.runInContext("let projectFocus='a',saves=0,s={projects:[{id:'a'},{id:'b'},{id:'c'}],tasks:[{id:'t',project:'a'}],projectPriorityIds:['a','c','b']};function save(){saves++}"+script.slice(a,b)+prioritySource,c);
+ assert.equal(vm.runInContext("del('projects','a')",c),true);
+ assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(lifePriorityIds(s))',c)),['c','b']);
+ assert.equal(vm.runInContext('s.tasks.length',c),1);assert.equal(vm.runInContext('saves',c),1);
+});
+test('prioridades: persistem em snapshots e sincronizam após edição offline',async()=>{
+ const data=entry('original');data.data.state.projects=[{id:'a'},{id:'b'},{id:'c'}];
+ const h=harness({remote:data});await h.start();h.run(prioritySource);
+ h.setNetwork(true);h.run('lifeSetProjectPriority(s,"c",1);lifeSetProjectPriority(s,"a",2);queueCloud()');
+ assert.deepEqual(h.pending().state.projectPriorityIds,['c','a']);assert.equal(h.writes(),0);
+ const reload=harness({remote:h.remote(),initial:Object.fromEntries(h.map),networkOffline:true});
+ reload.run(prioritySource);assert.deepEqual(reload.local().projectPriorityIds,['c','a']);
+ reload.setSession('test-user');reload.setNetwork(false);await reload.run('lifeReconnect()');
+ assert.deepEqual(reload.remote().data.state.projectPriorityIds,['c','a']);
+ assert.equal(reload.pending(),null);
+});

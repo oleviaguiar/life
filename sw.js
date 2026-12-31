@@ -1,5 +1,5 @@
-// LIFE 4.0.1 — cache the public application shell only, not account data.
-const CACHE='life-shell-v4.0.1';
+// LIFE 4.1.0 — cache the public application shell only, not account data.
+const CACHE='life-shell-v4.1.0';
 const SHELL=new URL('index.html',self.registration.scope).href;
 const ROOT=new URL('./',self.registration.scope).href;
 const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
