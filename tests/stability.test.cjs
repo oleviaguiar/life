@@ -1053,3 +1053,55 @@ test('prioridades: persistem em snapshots e sincronizam após edição offline',
  assert.deepEqual(reload.remote().data.state.projectPriorityIds,['c','a']);
  assert.equal(reload.pending(),null);
 });
+
+test('áreas antigas permanecem nos dados sem aparecer nos formulários ou filtrar as páginas',()=>{
+ assert.doesNotMatch(script,/Área da vida|areaField\(|areaBar\(|areaFilter/);
+ assert.doesNotMatch(script,/\[t.date,taskTimeLabel\(t\),t.category,project\]/);
+ assert.match(script,/function belongs\(\)\{return true\}/);
+ assert.match(script,/Object.assign\(x,values\)/);
+ assert.match(script,/if\(l\)Object.assign\(l,a\)/);
+ assert.match(script,/function categoryField\(/);
+ const create=script.slice(script.indexOf('function taskForm('),script.indexOf('function addTask('));
+ const c=vm.createContext({s:{projects:[]},today:()=> '2026-12-31',scheduleFields:()=> '<input name="date">',picker:()=> '<input name="color">'});
+ vm.runInContext(create,c);
+ const form=vm.runInContext('taskForm()',c);
+ assert.doesNotMatch(form,/name="category"/);assert.match(form,/name="project"/);
+});
+test('lembretes apresentam apenas a lista e os filtros e o botão de adição abre o editor',()=>{
+ const a=script.indexOf('function reminderView('),b=script.indexOf('const weekDayNames=',a);
+ const c=vm.createContext({s:{tasks:[{id:'x',name:'Lembrete de teste',category:'Vida antiga',done:false}]},reminderFilter:'pending',belongs:()=>true,tasks:items=>items.map(t=>t.name).join('')});
+ vm.runInContext(script.slice(a,b),c);
+ const h=vm.runInContext('reminderView()',c);
+ assert.doesNotMatch(h,/<form|life-reminder-inline|Nova atividade|Vida antiga/);
+ assert.match(h,/Pendentes/);assert.match(h,/Lembrete de teste/);
+ assert.match(script,/class="life-quick-create"[^>]+onclick="lifeQuickActivity\(\)"/);
+ assert.match(script,/function lifeQuickActivity\(\)\{\s*const d=page===2\?calendarFocus:today\(\);openCalendarTask\(d\)/);
+});
+test('calendário desktop ajusta as 24 horas à tela e permite ampliar quando necessário',()=>{
+ const a=script.indexOf('const weekDayNames='),b=script.indexOf('function projectDetails(',a);
+ let desktop=true;
+ const c=vm.createContext({render(){},today:()=> '2026-12-31',matchMedia:()=>({matches:desktop}),date:d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),dayTasks:()=>[],lifeDropAttributes:()=>'',lifeMobileWeekStrip:()=>'',lifeMobileMonthButton:()=>'',calendarEvents:()=>'',esc:x=>String(x)});
+ vm.runInContext("let calendarMode='week',calendarFocus='2026-12-31',lifeCalendarDensity='fit';"+script.slice(a,b),c);
+ const run=x=>vm.runInContext(x,c);
+ assert.equal(run('lifeCalendarFitted()'),true);
+ const grid=run('calendarTimeline()');
+ assert.equal((grid.match(/class="timeline-column /g)||[]).length,7);
+ assert.equal((grid.match(/<span style="top:/g)||[]).length,24);
+ assert.match(grid,/>00:00</);assert.match(grid,/>23:00</);
+ assert.match(grid,/data-scroll-key="week-2026-12-28-fit"/);
+ assert.match(run('lifeCalendarZoomButton()'),/Ampliar horários/);
+ run('lifeToggleCalendarDensity()');assert.equal(run('lifeCalendarFitted()'),false);
+ assert.match(run('calendarTimeline()'),/data-scroll-key="week-2026-12-28-detail"/);
+ assert.match(run('lifeCalendarZoomButton()'),/Ajustar calendário à tela/);
+ run("lifeToggleCalendarDensity();calendarMode='day'");
+ assert.equal((run('calendarTimeline()').match(/class="timeline-column /g)||[]).length,1);
+ desktop=false;assert.equal(run('lifeCalendarFitted()'),false);
+ run("calendarMode='month';calendarFocus='2027-05-15'");
+ assert.match(run('calendarMonth()'),/--month-weeks:6/);
+ assert.equal((run('calendarMonth()').match(/class="day month-cell /g)||[]).length,42);
+ assert.equal(run('lifeCalendarZoomButton()'),'');
+ assert.match(html,/@media\(min-width:900px\) and \(min-height:520px\) and \(pointer:fine\)/);
+ assert.match(html,/\.life-calendar-fit \.timeline-body\{flex:1 1 0;min-height:0;height:auto\}/);
+ assert.match(html,/\.life-calendar-fit \.timeline-scroll\{overflow-x:auto;overflow-y:hidden\}/);
+ assert.match(html,/grid-template-rows:26px repeat\(var\(--month-weeks\),minmax\(0,1fr\)\)/);
+});
