@@ -1126,3 +1126,50 @@ test('atividades apresentam sete tipos com cores fixas e azul sem tipo por padr�
  assert.match(script,/const names=\['Visão geral','Atividades','Calendário'/);
  assert.doesNotMatch(script,/Lembretes|Ver lembretes|Novo lembrete/);
 });
+
+function ledgerHarness(money=[],rules=[]){
+ const start=script.indexOf('function lifeMonthLedger('),end=script.indexOf('function shift(',start);
+ const valid=script.slice(script.indexOf('function lifeValidDate('),script.indexOf('function lifeMonthAdd('));
+ const c=vm.createContext({date:d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),s:{money,moneyRules:rules},month:new Date(2027,0,1),today:()=> '2027-01-01',brl:n=>String(n),lifeMonthSeries:()=>[{out:0}],spending:(m,out)=>'MONTHLY SPENDING '+out,ring:()=>'',pct:()=>0,tasks:()=>'',dashboardWeek:()=>'',dashboardProjects:()=>''});
+ vm.runInContext(valid+script.slice(start,end),c);
+ const overview=script.slice(script.indexOf('function overviewView('),script.indexOf('function render(',script.indexOf('function overviewView(')));
+ const card=script.slice(script.indexOf('function finance(){'),script.indexOf('function openDay(',script.indexOf('function finance(){')));
+ const comparison=script.slice(script.indexOf('function financeComparison('),script.indexOf('let lifeHistoryCategory=',script.indexOf('function financeComparison(')));
+ vm.runInContext(overview+card+comparison,c);
+ return x=>vm.runInContext(x,c);
+}
+test('saldo de dezembro é transportado para janeiro; receitas, gastos e lançamentos continuam mensais',()=>{
+ const run=ledgerHarness([
+  {id:'nov',date:'2026-11-30',type:'Receita',value:1200},
+  {id:'dec1',date:'2026-12-01',type:'Receita',value:5000},
+  {id:'dec2',date:'2026-12-31',type:'Despesa',value:4200},
+  {id:'jan1',date:'2027-01-01',type:'Receita',value:100},
+  {id:'jan2',date:'2027-01-01',type:'Despesa',value:600},
+  {id:'future',date:'2027-03-01',type:'Receita',value:9900}
+ ],[{type:'Despesa',value:800,startDate:'2027-01-01'}]);
+ assert.equal(run("lifeMonthLedger(s,'2026-12').balance"),2000);
+ assert.equal(run("lifeMonthLedger(s,'2027-01').opening"),2000);
+ assert.equal(run('totals().inc'),100);
+ assert.equal(run('totals().out'),600);
+ assert.equal(run('totals().balance'),1500);
+ assert.equal(run("totals().a.map(x=>x.id).join(',')"),'jan1,jan2');
+ assert.equal(run("lifeMonthLedger(s,'2027-02').balance"),1500);
+ assert.equal(run("lifeMonthLedger(s,'2027-02').a.length"),0);
+ assert.equal(run('s.money.length'),6);
+ const summary=run('financeComparison()'),dashboard=run('overviewView([])'),ring=run('finance()');
+ assert.match(summary,/Saldo acumulado<\/small><h2 class="">1500<\/h2><small>Saldo anterior: 2000/);
+ assert.match(dashboard,/Saldo acumulado<\/small><b class="">1500/);
+ assert.match(dashboard,/MONTHLY SPENDING 600/);
+ assert.match(ring,/Saldo acumulado<\/small><b class="">1500/);
+ assert.match(ring,/MONTHLY SPENDING 600/);
+});
+test('saldo negativo também atravessa meses vazios; edição e exclusão de lançamentos antigos recalculam tudo',()=>{
+ const run=ledgerHarness([{id:'old',date:'2026-12-31',type:'Despesa',value:90.10},{id:'current',date:'2027-01-01',type:'Receita',value:10.05}]);
+ assert.equal(run('totals().opening'),-90.10);
+ assert.equal(run('totals().balance'),-80.05);
+ assert.match(run('financeComparison()'),/class="negative">-80.05/);
+ assert.equal(run("lifeMonthLedger(s,'2027-06').balance"),-80.05);
+ run('s.money[0].value=5.02');assert.equal(run('totals().balance'),5.03);
+ run('s.money.splice(0,1)');assert.equal(run('totals().balance'),10.05);
+ assert.equal(run("lifeMonthLedger(s,'2026-11').balance"),0);
+});
